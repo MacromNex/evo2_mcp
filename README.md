@@ -56,21 +56,25 @@ The evo2 MCP provides access to advanced DNA sequence analysis capabilities thro
 - Python 3.10+
 - Git
 
-### Create Environment
+### Quick Setup
 
-Please follow the environment setup procedure as documented in `reports/step3_environment.md`:
+The easiest way to set up the environment is using the provided setup script:
 
 ```bash
-# Navigate to the MCP directory
-cd /home/xux/Desktop/NucleicMCP/NucleicMCP/tool-mcps/evo2_mcp
+cd evo2_mcp
+bash quick_setup.sh
+```
 
-# Create conda environment (use mamba if available)
+This will automatically create the environment and install all dependencies.
+
+### Manual Installation (Alternative)
+
+If you prefer manual installation:
+
+```bash
+# Create conda environment
 mamba create -p ./env python=3.10 -y
-# or: conda create -p ./env python=3.10 -y
-
-# Activate environment
 mamba activate ./env
-# or: conda activate ./env
 
 # Install core dependencies
 pip install pandas numpy tqdm pathlib typing
@@ -80,9 +84,6 @@ pip install fastmcp loguru --ignore-installed
 
 # Install additional data processing dependencies
 pip install openpyxl biopython
-
-# For GPU support (optional - requires CUDA environment)
-# pip install torch torchvision torchaudio
 ```
 
 ---
