@@ -149,6 +149,10 @@ class JobLifecycleTests(unittest.TestCase):
                     else:
                         time.sleep(0.05)
                 self.assertFalse(alive, "cancelled child process is still alive")
+            deadline = time.time() + 10
+            while time.time() < deadline and job_id in manager._running_jobs:
+                time.sleep(0.02)
+            self.assertNotIn(job_id, manager._running_jobs)
 
     def test_restart_terminates_detached_child_before_marking_failed(self):
         from jobs.manager import JobManager
@@ -317,6 +321,74 @@ class SequenceInputTests(unittest.TestCase):
 
 
 class ConfigAndPhageTests(unittest.TestCase):
+    def test_cli_mock_mode_flag_precedence_and_config_enable(self):
+        import dna_generation
+        import sequence_embeddings
+        import sequence_scoring
+        import variant_effect_prediction
+        import phage_genome_design
+
+        modules = [
+            ("dna_generation.py", dna_generation),
+            ("sequence_scoring.py", sequence_scoring),
+            ("sequence_embeddings.py", sequence_embeddings),
+            ("variant_effect_prediction.py", variant_effect_prediction),
+            ("phage_genome_design.py", phage_genome_design),
+        ]
+        for script, module in modules:
+            with self.subTest(script=script):
+                parser = module._build_parser()
+                self.assertIsNone(parser.parse_args(self._required_args(script)).mock_mode)
+                self.assertTrue(
+                    parser.parse_args(
+                        [*self._required_args(script), "--mock-mode"]
+                    ).mock_mode
+                )
+                self.assertIsNone(
+                    parser.parse_args(
+                        self._required_args(script)
+                    ).real_mode
+                )
+                self.assertTrue(
+                    parser.parse_args(
+                        [*self._required_args(script), "--real-mode"]
+                    ).real_mode
+                )
+
+        with tempfile.TemporaryDirectory(dir="/data1024/macromnex/tmp") as tmp:
+            root = Path(tmp)
+            config = root / "config.json"
+            config.write_text(json.dumps({"mock_mode": {"enabled": True}}))
+            overrides = {"mock_mode": None, "real_mode": False}
+            self.assertTrue(
+                dna_generation.resolve_config(
+                    json.loads(config.read_text()), overrides
+                )["mock_mode"]
+            )
+            self.assertFalse(
+                dna_generation.resolve_config(
+                    json.loads(config.read_text()),
+                    {"mock_mode": None, "real_mode": True},
+                )["mock_mode"]
+            )
+
+    @staticmethod
+    def _required_args(script: str) -> list[str]:
+        if script == "dna_generation.py":
+            return ["--prompts", "ACGT"]
+        if script == "sequence_scoring.py":
+            return ["--sequences", "examples/data/NC_001422_1.fna"]
+        if script == "sequence_embeddings.py":
+            return ["--sequences", "examples/data/NC_001422_1.fna"]
+        if script == "variant_effect_prediction.py":
+            return [
+                "--variants",
+                "examples/data/example_variants.csv",
+                "--reference",
+                "examples/data/NC_001422_1.fna",
+            ]
+        return ["--reference", "examples/data/NC_001422_1.fna"]
+
     def test_generation_params_are_deep_merged(self):
         from phage_genome_design import resolve_config
 

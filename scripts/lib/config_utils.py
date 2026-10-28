@@ -56,8 +56,12 @@ def merge_script_config(
     elif isinstance(raw_mock, Mapping) and "enabled" in raw_mock:
         result["mock_mode"] = bool(raw_mock["enabled"])
 
+    real_mode = (overrides or {}).get("real_mode")
+    if real_mode is True:
+        result["mock_mode"] = False
+
     for key, value in (overrides or {}).items():
-        if value is not None and key in result:
+        if key != "real_mode" and value is not None and key in result:
             result[key] = _merge_value(result.get(key), value)
 
     return result

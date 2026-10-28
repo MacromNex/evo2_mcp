@@ -360,8 +360,8 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--output", "-o")
     parser.add_argument("--output-dir")
     parser.add_argument("--config", "-c")
-    parser.add_argument("--mock-mode", action="store_true")
-    parser.add_argument("--real-mode", action="store_true")
+    parser.add_argument("--mock-mode", action="store_true", default=None)
+    parser.add_argument("--real-mode", action="store_true", default=None)
     return parser
 
 
@@ -382,7 +382,8 @@ def main() -> int:
         pathogenicity_threshold=args.threshold,
         benign_threshold=args.benign_threshold,
         max_variants=args.max_variants,
-        mock_mode=True if args.mock_mode else False,
+        mock_mode=True if args.mock_mode else None,
+        real_mode=True if args.real_mode else None,
     )
     emit_result(result)
     return 0

@@ -221,8 +221,8 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--output", "-o")
     parser.add_argument("--output-dir")
     parser.add_argument("--config", "-c")
-    parser.add_argument("--mock-mode", action="store_true")
-    parser.add_argument("--real-mode", action="store_true")
+    parser.add_argument("--mock-mode", action="store_true", default=None)
+    parser.add_argument("--real-mode", action="store_true", default=None)
     return parser
 
 
@@ -243,7 +243,8 @@ def main() -> int:
         "n_tokens": args.tokens,
         "temperature": args.temperature,
         "top_k": args.top_k,
-        "mock_mode": True if args.mock_mode else False,
+        "mock_mode": True if args.mock_mode else None,
+        "real_mode": True if args.real_mode else None,
     }
     result = run_dna_generation(
         prompts=prompts or None,

@@ -227,8 +227,8 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--output", "-o")
     parser.add_argument("--output-dir")
     parser.add_argument("--config", "-c")
-    parser.add_argument("--mock-mode", action="store_true")
-    parser.add_argument("--real-mode", action="store_true")
+    parser.add_argument("--mock-mode", action="store_true", default=None)
+    parser.add_argument("--real-mode", action="store_true", default=None)
     return parser
 
 
@@ -246,7 +246,8 @@ def main() -> int:
         model_name=args.model,
         layer_name=args.layer,
         max_length=args.max_length,
-        mock_mode=True if args.mock_mode else False,
+        mock_mode=True if args.mock_mode else None,
+        real_mode=True if args.real_mode else None,
     )
     emit_result(result)
     return 0
