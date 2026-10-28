@@ -292,6 +292,22 @@ class VepContractTests(unittest.TestCase):
                     mock_mode=True,
                 )
 
+    def test_mock_vep_rejects_position_outside_reference(self):
+        from variant_effect_prediction import run_variant_effect_prediction
+
+        with tempfile.TemporaryDirectory(dir="/data1024/macromnex/tmp") as tmp:
+            root = Path(tmp)
+            variants = root / "variants.csv"
+            variants.write_text("position,ref,alt\n99999,A,T\n")
+            reference = root / "reference.fasta"
+            reference.write_text(">ref\nACGT\n")
+            with self.assertRaisesRegex(ValueError, "outside the reference"):
+                run_variant_effect_prediction(
+                    variants,
+                    reference,
+                    mock_mode=True,
+                )
+
 
 class SequenceInputTests(unittest.TestCase):
     def test_scoring_csv_and_tsv_use_sequence_column_without_header(self):
