@@ -1,65 +1,40 @@
-#!/usr/bin/env python3
-"""Test script for evo2 MCP server."""
+"""Fast contract tests for the MCP server."""
 
-import sys
-from pathlib import Path
-sys.path.insert(0, str(Path(__file__).parent / "src"))
+from __future__ import annotations
 
-from server import mcp
+import asyncio
 import json
+import sys
+import unittest
+from pathlib import Path
 
-def test_sync_dna_generation():
-    """Test synchronous DNA generation."""
-    print("Testing synchronous DNA generation...")
-    result = mcp.call_tool("generate_dna_sequences", {
-        "prompts": ["ACGT", "ATCG"],
-        "tokens": 50
-    })
-    print(f"Result: {json.dumps(result, indent=2)}")
-    assert result.get("status") == "success"
-    print("✓ DNA generation test passed")
 
-def test_job_management():
-    """Test job management tools."""
-    print("\nTesting job management...")
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "src"
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
 
-    # List jobs
-    result = mcp.call_tool("list_jobs", {})
-    print(f"List jobs result: {json.dumps(result, indent=2)}")
-    assert result.get("status") == "success"
-    print("✓ List jobs test passed")
+import server
 
-def test_submit_dna_generation():
-    """Test submit API for DNA generation."""
-    print("\nTesting submit DNA generation...")
-    result = mcp.call_tool("submit_dna_generation", {
-        "prompts": ["ACGTACGT"],
-        "tokens": 100,
-        "job_name": "test_job"
-    })
-    print(f"Submit result: {json.dumps(result, indent=2)}")
-    assert result.get("status") == "submitted"
-    job_id = result.get("job_id")
 
-    # Check status
-    status_result = mcp.call_tool("get_job_status", {"job_id": job_id})
-    print(f"Status result: {json.dumps(status_result, indent=2)}")
+class McpContractTests(unittest.TestCase):
+    def test_all_tools_are_registered(self):
+        tools = asyncio.run(server.mcp.list_tools())
+        self.assertEqual(len(tools), 15)
 
-    print("✓ Submit DNA generation test passed")
-    return job_id
+    def test_mock_generation_is_json_native(self):
+        result = server.generate_dna_sequences(
+            ["ACGT"], tokens=5, mock_mode=True
+        )
+        json.dumps(result)
+        self.assertEqual(result["status"], "success")
+        self.assertEqual(result["metadata"]["execution_mode"], "mock")
+
+    def test_job_id_rejects_traversal(self):
+        result = server.get_job_status("../../etc/passwd")
+        self.assertEqual(result["status"], "error")
+        self.assertIn("Invalid job id", result["error"])
+
 
 if __name__ == "__main__":
-    try:
-        test_sync_dna_generation()
-        test_job_management()
-        job_id = test_submit_dna_generation()
-
-        print(f"\n✅ All tests passed!")
-        print(f"Submitted job ID: {job_id}")
-        print(f"You can check its status with: get_job_status('{job_id}')")
-
-    except Exception as e:
-        print(f"\n❌ Test failed: {e}")
-        import traceback
-        traceback.print_exc()
-        sys.exit(1)
+    unittest.main()

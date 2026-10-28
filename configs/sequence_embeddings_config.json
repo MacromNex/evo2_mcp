@@ -9,10 +9,10 @@
   },
 
   "embedding": {
-    "layer_name": "blocks.26",
+    "layer_name": "blocks.28.mlp.l3",
     "embedding_dims": {
       "evo2_1b": 2048,
-      "evo2_7b": 2560,
+      "evo2_7b": 4096,
       "evo2_40b": 5120
     },
     "use_final_token": true,
@@ -45,8 +45,8 @@
   },
 
   "mock_mode": {
-    "enabled": true,
-    "description": "Use CPU-only mock implementation when GPU unavailable",
+    "enabled": false,
+    "description": "Optional CPU-only mock mode; disabled by default and never an automatic fallback",
     "seed": 42,
     "realistic_embeddings": true
   }

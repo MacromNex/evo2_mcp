@@ -28,8 +28,8 @@
   },
 
   "mock_mode": {
-    "enabled": true,
-    "description": "Use CPU-only mock implementation when GPU unavailable",
+    "enabled": false,
+    "description": "Optional CPU-only mock mode; disabled by default and never an automatic fallback",
     "seed": 42
   }
 }

@@ -1,403 +1,240 @@
 #!/usr/bin/env python3
-"""
-Script: sequence_embeddings.py
-Description: DNA sequence embeddings extraction using Evo2 models
+"""Extract pooled DNA embeddings using the official Evo2 forward API."""
 
-Original Use Case: examples/use_case_3_sequence_embeddings.py
-Dependencies Removed: torch, sklearn imports with lazy loading, evo2 imports with lazy loading
+from __future__ import annotations
 
-Usage:
-    python scripts/sequence_embeddings.py --sequences <file> --output <output_file>
-
-Example:
-    python scripts/sequence_embeddings.py --sequences examples/data/prompts.csv --output results/embeddings.csv
-"""
-
-# ==============================================================================
-# Minimal Imports (only essential packages)
-# ==============================================================================
 import argparse
+import hashlib
+import json
+import os
+import random
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Union
+
 import numpy as np
 import pandas as pd
-import random
-import time
-from pathlib import Path
-from typing import Union, Optional, Dict, Any, List, Tuple
-import json
-import sys
 
-# ==============================================================================
-# Configuration (extracted from use case)
-# ==============================================================================
-DEFAULT_CONFIG = {
+from lib.config_utils import merge_script_config
+from lib.io_utils import load_sequences_from_file, safe_output_path
+from lib.result_utils import emit_result, write_json_result
+
+
+DEFAULT_CONFIG: Dict[str, Any] = {
     "model_name": "evo2_7b",
-    "layer_name": "blocks.26",
-    "embedding_dim": 2560,  # Typical for evo2_7b
+    "layer_name": "blocks.28.mlp.l3",
+    "embedding_dim": 4096,
     "max_length": 2048,
-    "batch_size": 8,
+    "batch_size": 1,
     "use_final_token": True,
-    "mock_mode": True
+    "mock_mode": False,
 }
 
-# ==============================================================================
-# Inlined Utility Functions (simplified from repo)
-# ==============================================================================
-def load_sequences_from_file(file_path: Union[str, Path]) -> List[str]:
-    """Load DNA sequences from various file formats."""
-    file_path = Path(file_path)
+CONFIG_ALIASES = {
+    "model_name": ("model", "name"),
+    "layer_name": ("embedding", "layer_name"),
+    "max_length": ("embedding", "max_length"),
+    "batch_size": ("processing", "batch_size"),
+    "use_final_token": ("embedding", "use_final_token"),
+}
 
-    if not file_path.exists():
-        print(f"Warning: File not found: {file_path}")
-        return create_mock_sequences()
 
-    try:
-        if str(file_path).endswith(('.csv', '.tsv')):
-            # Try to load from CSV
-            df = pd.read_csv(file_path)
-            # Look for sequence columns
-            seq_cols = ['sequence', 'seq', 'dna', 'Sequence', 'DNA']
-            for col in seq_cols:
-                if col in df.columns:
-                    return df[col].dropna().tolist()
+def resolve_config(
+    config: Optional[Dict[str, Any]],
+    overrides: Optional[Dict[str, Any]],
+) -> Dict[str, Any]:
+    return merge_script_config(DEFAULT_CONFIG, config, overrides, CONFIG_ALIASES)
 
-            # If no sequence column found, use first column
-            if len(df.columns) > 0:
-                return df.iloc[:, 0].dropna().tolist()
 
-        elif str(file_path).endswith(('.fasta', '.fa', '.fna')):
-            # Load from FASTA
-            sequences = []
-            current_seq = ""
-            with open(file_path) as f:
-                for line in f:
-                    if line.startswith('>'):
-                        if current_seq:
-                            sequences.append(current_seq)
-                        current_seq = ""
-                    else:
-                        current_seq += line.strip().upper()
-                if current_seq:
-                    sequences.append(current_seq)
-            return sequences
-        else:
-            # Try to read as plain text (one sequence per line)
-            with open(file_path) as f:
-                return [line.strip().upper() for line in f if line.strip()]
+def _seed_for(value: str) -> int:
+    return int.from_bytes(hashlib.sha256(value.encode()).digest()[:8], "big")
 
-    except Exception as e:
-        print(f"Warning: Could not read file: {e}")
-        return create_mock_sequences()
 
-def create_mock_sequences() -> List[str]:
-    """Create mock DNA sequences for testing."""
-    sequences = [
-        "ATCGATCGATCGATCG",
-        "GCTAGCTAGCTAGCTA",
-        "TTAAGGCCTTAAGGCC",
-        "CCCGGGAAATTTCCCG",
-        "AGCTTAGCTTAAGCTT"
-    ]
-    return sequences
+def load_sequences(file_path: Union[str, Path]) -> List[str]:
+    return load_sequences_from_file(Path(file_path))
+
 
 def save_embeddings_csv(
     embeddings: np.ndarray,
     sequences: List[str],
     file_path: Path,
-    metadata: Optional[Dict] = None
+    metadata: Optional[Dict[str, Any]] = None,
 ) -> None:
-    """Save embeddings to CSV file."""
-    file_path.parent.mkdir(parents=True, exist_ok=True)
-
-    # Create DataFrame
-    data = {"sequence": sequences}
-
-    # Add embedding dimensions
-    for i in range(embeddings.shape[1]):
-        data[f"embedding_{i}"] = embeddings[:, i]
-
-    # Add metadata if provided
+    target = safe_output_path(file_path)
+    if embeddings.ndim != 2:
+        raise ValueError(f"Embeddings must be 2-D, got shape {embeddings.shape}")
+    data: Dict[str, Any] = {"sequence": sequences}
+    for index in range(embeddings.shape[1]):
+        data[f"embedding_{index}"] = embeddings[:, index]
     if metadata:
         for key, values in metadata.items():
             if len(values) == len(sequences):
                 data[key] = values
+    pd.DataFrame(data).to_csv(target, index=False)
 
-    df = pd.DataFrame(data)
-    df.to_csv(file_path, index=False)
 
-# ==============================================================================
-# Mock Embedding Functions (for CPU-only environment)
-# ==============================================================================
+def pool_token_embeddings(
+    embeddings: np.ndarray,
+    *,
+    use_final_token: bool,
+) -> np.ndarray:
+    array = np.asarray(embeddings)
+    if array.ndim == 2:
+        array = array[np.newaxis, ...]
+    if array.ndim != 3:
+        raise ValueError(
+            f"Expected token embeddings with 2 or 3 dimensions, got {array.shape}"
+        )
+    return array[:, -1, :] if use_final_token else array.mean(axis=1)
+
+
 def mock_extract_embeddings(
     sequences: List[str],
-    config: Dict[str, Any]
+    config: Dict[str, Any],
 ) -> np.ndarray:
-    """
-    Mock embedding extraction that simulates Evo2 embedding behavior.
-    """
-    print(f"[MOCK] Loading Evo2 model: {config['model_name']}")
-    print(f"[MOCK] Model would require GPU/CUDA for actual inference")
+    dimension = int(config["embedding_dim"])
+    rows = []
+    for sequence in sequences:
+        rng = np.random.default_rng(_seed_for(sequence))
+        embedding = rng.normal(0, 0.1, dimension)
+        embedding[0] = (
+            (sequence.count("G") + sequence.count("C")) / len(sequence)
+            if sequence
+            else 0.0
+        )
+        embedding[1] = min(len(sequence) / int(config["max_length"]), 1.0)
+        rows.append(embedding)
+    return np.asarray(rows)
 
-    time.sleep(1)  # Simulate loading time
-    print(f"[MOCK] Extracting embeddings for {len(sequences)} sequences...")
 
-    # Create deterministic mock embeddings
-    embeddings = []
-    embedding_dim = config['embedding_dim']
-
-    for i, seq in enumerate(sequences):
-        # Set seed based on sequence for reproducible results
-        random.seed(hash(seq) % 1000000)
-        np.random.seed(hash(seq) % 1000000)
-
-        # Create mock embedding based on sequence properties
-        embedding = np.random.randn(embedding_dim) * 0.1  # Base random embedding
-
-        # Add sequence-specific features
-        gc_content = (seq.count('G') + seq.count('C')) / len(seq) if len(seq) > 0 else 0
-        length_factor = min(len(seq) / config['max_length'], 1.0)
-
-        # Modify embedding based on sequence properties
-        embedding[0] = gc_content  # First dimension encodes GC content
-        embedding[1] = length_factor  # Second dimension encodes relative length
-        embedding[2] = seq.count('N') / len(seq) if len(seq) > 0 else 0  # N content
-
-        # Add some structure based on k-mers
-        for j, kmer in enumerate(['AT', 'GC', 'CG', 'TA']):
-            if j + 3 < embedding_dim:
-                embedding[j + 3] = seq.count(kmer) / max(len(seq) - 1, 1)
-
-        embeddings.append(embedding)
-
-        if (i + 1) % 10 == 0:
-            print(f"[MOCK] Processed {i + 1} sequences...")
-
-    return np.array(embeddings)
-
-# ==============================================================================
-# Real Evo2 Functions (lazy loaded when GPU available)
-# ==============================================================================
 def get_evo2_model(model_name: str):
-    """Lazy load Evo2 model to minimize startup time."""
-    try:
-        repo_path = Path(__file__).parent.parent / "repo"
-        if str(repo_path) not in sys.path:
-            sys.path.insert(0, str(repo_path))
+    from evo2 import Evo2
 
-        from evo2 import Evo2
-        return Evo2(model_name)
-    except Exception as e:
-        print(f"Warning: Could not load Evo2 model: {e}")
-        print("Falling back to mock mode")
-        return None
+    return Evo2(model_name)
+
 
 def real_extract_embeddings(
     sequences: List[str],
-    config: Dict[str, Any]
+    config: Dict[str, Any],
 ) -> np.ndarray:
-    """Real embedding extraction using Evo2."""
-    model = get_evo2_model(config['model_name'])
-    if model is None:
-        print("Falling back to mock embedding extraction")
-        return mock_extract_embeddings(sequences, config)
+    import torch
 
-    print(f"Loading Evo2 model: {config['model_name']}")
-    embeddings = []
-
-    for i, seq in enumerate(sequences):
-        # Truncate sequence if too long
-        if len(seq) > config['max_length']:
-            seq = seq[:config['max_length']]
-
-        # Extract embeddings
-        embedding = model.get_embeddings(
-            seq,
-            layer=config['layer_name'],
-            use_final_token=config['use_final_token']
+    model = get_evo2_model(config["model_name"])
+    rows = []
+    for sequence in sequences:
+        input_ids = torch.tensor(
+            model.tokenizer.tokenize(sequence),
+            dtype=torch.int,
+        ).unsqueeze(0)
+        _, embedding_map = model(
+            input_ids,
+            return_embeddings=True,
+            layer_names=[config["layer_name"]],
         )
-        embeddings.append(embedding)
+        if config["layer_name"] not in embedding_map:
+            raise RuntimeError(
+                f"Layer {config['layer_name']} was not returned by Evo2"
+            )
+        token_embeddings = (
+            embedding_map[config["layer_name"]].detach().float().cpu().numpy()
+        )
+        rows.append(
+            pool_token_embeddings(
+                token_embeddings,
+                use_final_token=bool(config["use_final_token"]),
+            )[0]
+        )
+    return np.asarray(rows)
 
-        if (i + 1) % 10 == 0:
-            print(f"Processed {i + 1} sequences...")
 
-    return np.array(embeddings)
-
-# ==============================================================================
-# Core Function (main logic extracted from use case)
-# ==============================================================================
 def run_sequence_embeddings(
     sequences_file: Union[str, Path, List[str]],
     output_file: Optional[Union[str, Path]] = None,
     config: Optional[Dict[str, Any]] = None,
-    **kwargs
+    **kwargs: Any,
 ) -> Dict[str, Any]:
-    """
-    Main function for DNA sequence embeddings extraction.
-
-    Args:
-        sequences_file: Path to sequences file or list of sequences
-        output_file: Path to save embeddings CSV file (optional)
-        config: Configuration dict (uses DEFAULT_CONFIG if not provided)
-        **kwargs: Override specific config parameters
-
-    Returns:
-        Dict containing:
-            - embeddings: Numpy array of embeddings
-            - sequences: List of input sequences
-            - output_file: Path to output file (if saved)
-            - metadata: Execution metadata
-
-    Example:
-        >>> result = run_sequence_embeddings("sequences.csv", output_file="embeddings.csv")
-        >>> print(result['embeddings'].shape)
-    """
-    # Setup
-    config = {**DEFAULT_CONFIG, **(config or {}), **kwargs}
-
-    # Load sequences
-    if isinstance(sequences_file, list):
-        sequences = sequences_file
-    else:
-        sequences_file = Path(sequences_file)
-        sequences = load_sequences_from_file(sequences_file)
-
+    resolved = resolve_config(config, kwargs)
+    sequences = (
+        list(sequences_file)
+        if isinstance(sequences_file, list)
+        else load_sequences(Path(sequences_file))
+    )
     if not sequences:
         raise ValueError("No sequences found")
+    sequences = [sequence[: int(resolved["max_length"])] for sequence in sequences]
 
-    # Set random seed for reproducibility in mock mode
-    if config['mock_mode']:
-        random.seed(42)
-        np.random.seed(42)
-
-    print(f"Processing {len(sequences)} sequences...")
-
-    # Extract embeddings
-    if config['mock_mode']:
-        embeddings = mock_extract_embeddings(sequences, config)
-    else:
-        embeddings = real_extract_embeddings(sequences, config)
-
-    # Calculate statistics
-    sequence_stats = []
-    for seq in sequences:
-        sequence_stats.append({
-            'length': len(seq),
-            'gc_content': (seq.count('G') + seq.count('C')) / len(seq) if len(seq) > 0 else 0,
-            'n_content': seq.count('N') / len(seq) if len(seq) > 0 else 0
-        })
-
-    # Save output if requested
+    embeddings = (
+        mock_extract_embeddings(sequences, resolved)
+        if resolved["mock_mode"]
+        else real_extract_embeddings(sequences, resolved)
+    )
     output_path = None
     if output_file:
-        output_path = Path(output_file)
-        save_embeddings_csv(embeddings, sequences, output_path, {'length': [s['length'] for s in sequence_stats]})
+        output_path = safe_output_path(output_file)
+        save_embeddings_csv(embeddings, sequences, output_path)
 
-    return {
+    result = {
         "embeddings": embeddings,
         "sequences": sequences,
         "output_file": str(output_path) if output_path else None,
         "metadata": {
-            "config": config,
-            "embedding_shape": embeddings.shape,
-            "sequence_stats": sequence_stats
-        }
+            "execution_mode": "mock" if resolved["mock_mode"] else "real",
+            "model_name": resolved["model_name"],
+            "layer_name": resolved["layer_name"],
+            "pooling": "final_token" if resolved["use_final_token"] else "mean",
+            "embedding_shape": list(embeddings.shape),
+            "sequence_stats": [
+                {
+                    "length": len(sequence),
+                    "gc_content": (
+                        (sequence.count("G") + sequence.count("C")) / len(sequence)
+                        if sequence
+                        else 0.0
+                    ),
+                    "n_content": (
+                        sequence.count("N") / len(sequence) if sequence else 0.0
+                    ),
+                }
+                for sequence in sequences
+            ],
+        },
     }
-
-# ==============================================================================
-# CLI Interface
-# ==============================================================================
-def main():
-    parser = argparse.ArgumentParser(
-        description=__doc__,
-        formatter_class=argparse.RawDescriptionHelpFormatter
-    )
-    parser.add_argument('--sequences', type=str, required=True,
-                       help='File with DNA sequences (CSV, FASTA, or text)')
-    parser.add_argument('--model', default='evo2_7b',
-                       help='Evo2 model to use (default: evo2_7b)')
-    parser.add_argument('--layer', default='blocks.26',
-                       help='Model layer for embedding extraction (default: blocks.26)')
-    parser.add_argument('--max-length', type=int, default=2048,
-                       help='Maximum sequence length (default: 2048)')
-    parser.add_argument('--output', '-o', type=str,
-                       help='Output CSV file for embeddings')
-    parser.add_argument('--config', '-c', type=str,
-                       help='Config file (JSON)')
-    parser.add_argument('--real-mode', action='store_true',
-                       help='Use real Evo2 models (requires GPU)')
-
-    args = parser.parse_args()
-
-    # Load config if provided
-    config = None
-    if args.config:
-        with open(args.config) as f:
-            config = json.load(f)
-
-    # Override config with command line args
-    overrides = {
-        'model_name': args.model,
-        'layer_name': args.layer,
-        'max_length': args.max_length,
-        'mock_mode': not args.real_mode
-    }
-
-    # Print header
-    print("=" * 60)
-    if overrides['mock_mode']:
-        print("MOCK VERSION - Evo2 Sequence Embeddings Demo")
-        print("This version runs without GPU/CUDA requirements")
-        print("Use --real-mode for actual Evo2 models (requires GPU)")
-    else:
-        print("Evo2 Sequence Embeddings")
-        print("Using actual Evo2 models (requires GPU/CUDA)")
-    print("=" * 60)
-
-    # Run embedding extraction
-    result = run_sequence_embeddings(
-        sequences_file=args.sequences,
-        output_file=args.output,
-        config=config,
-        **overrides
-    )
-
-    # Display results
-    print("\n" + "=" * 50)
-    print("EMBEDDING EXTRACTION RESULTS:")
-    print("=" * 50)
-
-    embeddings = result['embeddings']
-    print(f"Number of sequences: {len(result['sequences'])}")
-    print(f"Embedding shape: {embeddings.shape}")
-    print(f"Embedding dimension: {embeddings.shape[1]}")
-
-    # Show sequence statistics
-    stats = result['metadata']['sequence_stats']
-    lengths = [s['length'] for s in stats]
-    gc_contents = [s['gc_content'] for s in stats]
-
-    print(f"\nSequence statistics:")
-    print(f"Length range: {min(lengths)} - {max(lengths)} bp")
-    print(f"Mean length: {np.mean(lengths):.1f} bp")
-    print(f"GC content range: {min(gc_contents):.2f} - {max(gc_contents):.2f}")
-    print(f"Mean GC content: {np.mean(gc_contents):.2f}")
-
-    # Show embedding statistics
-    print(f"\nEmbedding statistics:")
-    print(f"Mean embedding norm: {np.linalg.norm(embeddings, axis=1).mean():.3f}")
-    print(f"Embedding variance: {np.var(embeddings):.6f}")
-
-    if result['output_file']:
-        print(f"\nEmbeddings saved to: {result['output_file']}")
-
-    print("\n" + "=" * 50)
-    if overrides['mock_mode']:
-        print("MOCK EXECUTION COMPLETED")
-        print("For actual Evo2 inference, use --real-mode with GPU environment")
-    else:
-        print("EXECUTION COMPLETED")
-    print("=" * 50)
-
+    write_json_result(result)
     return result
 
-if __name__ == '__main__':
-    main()
+
+def _build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--sequences", required=True)
+    parser.add_argument("--model")
+    parser.add_argument("--layer")
+    parser.add_argument("--max-length", type=int)
+    parser.add_argument("--output", "-o")
+    parser.add_argument("--output-dir")
+    parser.add_argument("--config", "-c")
+    parser.add_argument("--mock-mode", action="store_true")
+    parser.add_argument("--real-mode", action="store_true")
+    return parser
+
+
+def main() -> int:
+    args = _build_parser().parse_args()
+    raw_config = json.loads(Path(args.config).read_text()) if args.config else None
+    output_file = args.output
+    output_dir = args.output_dir or os.environ.get("EVO2_MCP_OUTPUT_DIR")
+    if output_dir and not output_file:
+        output_file = str(Path(output_dir) / "embeddings.csv")
+    result = run_sequence_embeddings(
+        args.sequences,
+        output_file=output_file,
+        config=raw_config,
+        model_name=args.model,
+        layer_name=args.layer,
+        max_length=args.max_length,
+        mock_mode=True if args.mock_mode else False,
+    )
+    emit_result(result)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

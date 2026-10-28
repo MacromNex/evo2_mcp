@@ -4,9 +4,56 @@ I/O utility functions for MCP scripts.
 These are extracted and simplified from repo code to minimize dependencies.
 """
 
+import os
 from pathlib import Path
 from typing import Union, List, Tuple, Optional
 import pandas as pd
+
+
+def safe_output_path(
+    file_path: Union[str, Path],
+    *,
+    allow_overwrite: bool | None = None,
+) -> Path:
+    """Validate an output file without following symlinks.
+
+    ``EVO2_MCP_OUTPUT_ROOT`` scopes outputs for MCP and job execution. Direct
+    CLI use defaults to the current working directory. Existing files are
+    rejected unless overwrite was explicitly enabled by the executor.
+    """
+
+    if allow_overwrite is None:
+        allow_overwrite = os.environ.get("EVO2_MCP_ALLOW_OVERWRITE") == "1"
+
+    root = Path(os.environ.get("EVO2_MCP_OUTPUT_ROOT", Path.cwd())).expanduser()
+    root = root.resolve()
+    target = Path(file_path).expanduser()
+    if not target.is_absolute():
+        target = root / target
+    target = target.parent.resolve() / target.name
+
+    if target != root and root not in target.parents:
+        raise ValueError(f"Output path escapes allowed root {root}: {target}")
+    if target.is_symlink():
+        raise ValueError(f"Refusing to write through symlink: {target}")
+    if target.exists() and not allow_overwrite:
+        raise FileExistsError(f"Output file already exists: {target}")
+    return target
+
+
+def safe_output_directory(directory: Union[str, Path]) -> Path:
+    """Validate and create an output directory under the configured root."""
+
+    root = Path(os.environ.get("EVO2_MCP_OUTPUT_ROOT", Path.cwd())).expanduser()
+    root = root.resolve()
+    target = Path(directory).expanduser()
+    if not target.is_absolute():
+        target = root / target
+    target = target.resolve()
+    if target != root and root not in target.parents:
+        raise ValueError(f"Output directory escapes allowed root {root}: {target}")
+    target.mkdir(parents=True, exist_ok=True)
+    return target
 
 def load_fasta_sequence(file_path: Union[str, Path]) -> str:
     """Load single DNA sequence from FASTA file (concatenates all sequences)."""
@@ -59,7 +106,7 @@ def save_fasta(
     headers: Optional[List[str]] = None
 ) -> None:
     """Save sequences to FASTA file."""
-    file_path = Path(file_path)
+    file_path = safe_output_path(file_path)
     file_path.parent.mkdir(parents=True, exist_ok=True)
 
     with open(file_path, 'w') as f:
@@ -76,7 +123,7 @@ def save_csv(
     index: bool = False
 ) -> None:
     """Save data to CSV file."""
-    file_path = Path(file_path)
+    file_path = safe_output_path(file_path)
     file_path.parent.mkdir(parents=True, exist_ok=True)
 
     df = pd.DataFrame(data)
