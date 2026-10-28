@@ -1,6 +1,8 @@
-# Evo2 MCP Examples
+# Evo2 MCP Examples (Archived)
 
-This directory contains standalone Python scripts demonstrating various use cases for the Evo2 DNA language model.
+> Archived: these historical use-case scripts are not the supported MCP entry
+> points. Use the commands in `scripts/README.md` or the MCP tools in
+> `README.md`.
 
 ## Available Use Cases
 
@@ -19,8 +21,8 @@ python examples/use_case_1_dna_generation.py --species "Homo sapiens" --tokens 5
 **Example Usage**:
 ```bash
 python examples/use_case_2_variant_effect_prediction.py \
-    --variants examples/data/variants.csv \
-    --reference examples/data/reference.fasta \
+    --variants examples/data/example_variants.csv \
+    --reference examples/data/NC_001422_1.fna \
     --output results.csv
 ```
 
@@ -30,7 +32,7 @@ python examples/use_case_2_variant_effect_prediction.py \
 **Example Usage**:
 ```bash
 python examples/use_case_3_sequence_embeddings.py \
-    --input examples/data/sequences_with_labels.csv \
+    --input examples/data/prompts.csv \
     --bidirectional \
     --train-classifier \
     --output-embeddings embeddings.npy
@@ -55,7 +57,7 @@ python examples/use_case_4_phage_genome_design.py \
 **Example Usage**:
 ```bash
 python examples/use_case_5_sequence_scoring.py \
-    --input examples/data/sequences.fasta \
+    --input examples/data/NC_001422_1.fna \
     --output scores.csv \
     --rank \
     --analyze \
@@ -77,10 +79,14 @@ The `data/` directory contains sample data files:
 
 ## Requirements
 
-All scripts require the conda environment to be activated:
+Create and activate the supported environment:
 ```bash
-mamba activate ./env  # or: conda activate ./env
+bash quick_setup.sh --mock-only
+source env/bin/activate
 ```
+
+Use `scripts/README.md` for the maintained replacement commands. The archived
+examples may require the full real runtime and additional optional packages.
 
 ## Common Parameters
 

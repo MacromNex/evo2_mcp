@@ -1,4 +1,7 @@
-# evo2 MCP
+# evo2 MCP (Archived)
+
+> Archived: this file is retained for history only. Use `README.md` for
+> installation, execution, and safety instructions.
 
 > A comprehensive MCP (Model Context Protocol) server for DNA sequence analysis using the Evo2 foundation model.
 
@@ -30,11 +33,11 @@ The evo2 MCP provides access to advanced DNA sequence analysis capabilities thro
 
 ### Prerequisites
 ```bash
-# Activate environment (prefer mamba over conda)
-mamba activate ./env  # or: conda activate ./env
+# Create the supported isolated environment
+bash quick_setup.sh --mock-only
 
-# Install required dependencies
-pip install fastmcp loguru pandas openpyxl numpy
+# Activate the venv created by the supported setup script
+source env/bin/activate
 ```
 
 ### Claude Code (Recommended)
@@ -46,7 +49,7 @@ pip install fastmcp loguru pandas openpyxl numpy
 
 2. **Add MCP server**:
    ```bash
-   claude mcp add evo2 -- $(pwd)/env/bin/python $(pwd)/src/server.py
+   claude mcp add evo2 -- "$(pwd)/env/bin/python" "$(pwd)/src/server.py"
    ```
 
 3. **Verify installation**:
@@ -58,38 +61,20 @@ pip install fastmcp loguru pandas openpyxl numpy
 ### Claude Desktop
 Add to your Claude Desktop configuration (`~/.claude/settings.json`):
 ```json
-{
-  "mcpServers": {
-    "evo2": {
-      "type": "stdio",
-      "command": "/path/to/evo2_mcp/env/bin/python",
-      "args": ["/path/to/evo2_mcp/src/server.py"],
-      "env": {}
-    }
-  }
-}
+Use the `mcpServers` example in `README.md`. Paths must be absolute, and the
+interpreter must be the one created by `quick_setup.sh`.
 ```
 
 ### Gemini CLI
 
 Add to `~/.gemini/settings.json`:
 ```json
-{
-  "mcpServers": {
-    "evo2": {
-      "command": "/path/to/evo2_mcp/env/bin/python",
-      "args": ["/path/to/evo2_mcp/src/server.py"],
-      "env": {
-        "PYTHONPATH": "/path/to/evo2_mcp"
-      }
-    }
-  }
-}
+Use the same absolute stdio configuration documented in `README.md`.
 ```
 
 ### Development Mode
 ```bash
-fastmcp dev src/server.py
+python src/server.py
 ```
 
 ## Available Tools
@@ -128,6 +113,9 @@ These tools return a job_id for tracking:
 |------|-------------|
 | `submit_batch_dna_generation` | Process multiple prompt files |
 | `submit_batch_sequence_analysis` | Comprehensive analysis for multiple files |
+
+The canonical tool and schema list is maintained in `README.md`; this archived
+page does not override it.
 
 ## Workflow Examples
 
@@ -229,11 +217,11 @@ Key packages successfully installed:
 
 ### Automated Tests
 ```bash
-# Run integration tests
-python tests/run_integration_tests.py
+# Run the canonical unit and contract suite
+python -m unittest discover -s tests -v
 
-# Check results
-cat reports/step7_integration.md
+# Run the optional stdio integration smoke test
+python tests/run_integration_tests.py
 ```
 
 ### Manual Testing
@@ -279,9 +267,9 @@ PYTHONPATH=$(pwd) python -c "from src.server import mcp"
 #### "Jobs stuck in pending"
 ```bash
 # Check job manager
-python -c "from src.jobs.manager import job_manager; print(job_manager.list_jobs())"
+PYTHONPATH=src python -c "from jobs.manager import job_manager; print(job_manager.list_jobs())"
 
-# Check job directory
+# Check the runtime job directory
 ls -la jobs/
 ```
 
@@ -291,7 +279,7 @@ ls -la jobs/
 ls -la examples/data/
 
 # Test with absolute path
-python -c "import os; print(os.path.abspath('examples/data/NC_001422.1_Gprotein.fasta'))"
+python -c "import os; print(os.path.abspath('examples/data/NC_001422_1.fna'))"
 ```
 
 #### "Permission denied"
@@ -342,17 +330,14 @@ chmod 755 results
 To use the original scripts with real Evo2 models, you need:
 
 ```bash
-# Option 1: Docker (Recommended)
-docker run --gpus all -it nvcr.io/nvidia/pytorch:25.04-py3
-pip install evo2
-
-# Option 2: GPU Environment Setup
-# Requires:
-# - NVIDIA GPU with compute capability >= 8.9 (H100 recommended)
-# - CUDA 12.1+
-# - cuDNN 9.3+
-# - 8GB+ GPU memory for 7B models
+# Use the supported real runtime setup
+bash quick_setup.sh
+source env/bin/activate
+pip install --no-build-isolation flash-attn==2.8.0.post2
 ```
+
+Real 7B inference requires a supported Ampere/Ada/Hopper GPU and compatible
+FlashAttention build. See `README.md` for the current requirements.
 
 ### Recommendations for Production Use
 
@@ -364,12 +349,8 @@ pip install evo2
 ## Environment Commands
 
 ```bash
-# Activation (use one of these)
-mamba activate ./env
-mamba run -p ./env python <script>
-
-# Package manager used
-PKG_MGR="mamba"  # Mamba available and used throughout setup
+# Activation
+source env/bin/activate
 ```
 
 ## Model Information
