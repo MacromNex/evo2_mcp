@@ -4,7 +4,7 @@
 
   "model": {
     "name": "evo2_7b",
-    "alternatives": ["evo2_1b", "evo2_7b", "evo2_40b"],
+    "alternatives": ["evo2_1b_base", "evo2_7b", "evo2_40b"],
     "device": "cuda"
   },
 
@@ -16,6 +16,7 @@
 
   "scoring": {
     "pathogenicity_threshold": -0.5,
+    "benign_threshold": 0.5,
     "confidence_threshold": 0.1,
     "score_type": "delta_likelihood"
   },
@@ -32,9 +33,9 @@
   },
 
   "reference": {
-    "default_file": "examples/data/NC_001422_1.fna",
+    "default_file": null,
     "format": "fasta",
-    "required": false
+    "required": true
   },
 
   "output": {

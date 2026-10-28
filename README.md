@@ -72,6 +72,10 @@ All model-facing tools default to `mock_mode=false`. Set `mock_mode=true` only
 for interface development. Results include `metadata.execution_mode`,
 `metadata.model_name`, and job provenance.
 
+`reference_file` is required for variant effect prediction. Scores below the
+pathogenic threshold are labelled pathogenic, scores above the benign
+threshold are labelled benign, and values between them are uncertain.
+
 ### Tools
 
 Synchronous:
@@ -193,12 +197,15 @@ job lifecycle, path confinement, limits, config mapping, and error contracts.
 
 ## Safety and output rules
 
-- Outputs are restricted to `EVO2_MCP_OUTPUT_ROOT` when set.
+- Outputs are restricted to `EVO2_MCP_OUTPUT_ROOT` when set. Synchronous MCP
+  calls use this root for user-requested `output_file` paths; asynchronous
+  calls without an explicit filename write under `jobs/<job_id>/native`.
 - Existing files and symlinks are rejected unless the executor explicitly
   allows overwrite.
 - Job IDs are validated before any filesystem lookup.
-- GPU work is submitted through `/data1024/macromnex/runtime/gpu/with_gpu.py`
-  when the MCP job runner is used.
+- GPU work is submitted through `EVO2_MCP_GPU_SCHEDULER` (default
+  `/data1024/macromnex/runtime/gpu/with_gpu.py`) using
+  `EVO2_MCP_GPU_PROFILE` (default `evo2_mcp`).
 
 ## License
 

@@ -5,9 +5,91 @@ These are extracted and simplified from repo code to minimize dependencies.
 """
 
 import os
+import re
 from pathlib import Path
 from typing import Union, List, Tuple, Optional
 import pandas as pd
+
+
+DNA_SEQUENCE_RE = re.compile(r"^[ATCGN]+$")
+SEQUENCE_COLUMNS = ("sequence", "seq", "dna", "Sequence", "DNA")
+
+
+def normalize_dna_sequence(sequence: object, *, source: str = "input") -> str:
+    """Normalize a DNA string and reject values outside the supported alphabet."""
+
+    value = str(sequence).strip().upper()
+    if not value:
+        raise ValueError(f"Empty DNA sequence in {source}")
+    if not DNA_SEQUENCE_RE.fullmatch(value):
+        raise ValueError(
+            f"Invalid DNA sequence in {source}: only A, T, C, G, and N are allowed"
+        )
+    return value
+
+
+def load_sequences_with_headers(
+    file_path: Union[str, Path],
+) -> List[Tuple[str, str]]:
+    """Load sequences with source headers for FASTA, CSV, TSV, or plain text."""
+
+    path = Path(file_path)
+    if not path.is_file():
+        raise FileNotFoundError(f"File not found: {path}")
+
+    if path.suffix.lower() in {".fasta", ".fa", ".fna"}:
+        return [
+            (header, normalize_dna_sequence(sequence, source=str(path)))
+            for header, sequence in load_sequences_from_fasta(path)
+        ]
+
+    if path.suffix.lower() in {".csv", ".tsv"}:
+        separator = "\t" if path.suffix.lower() == ".tsv" else ","
+        frame = pd.read_csv(path, sep=separator)
+        sequence_column = next(
+            (column for column in SEQUENCE_COLUMNS if column in frame.columns),
+            None,
+        )
+        if sequence_column is None:
+            raise ValueError(
+                f"{path} must contain one of these sequence columns: "
+                f"{', '.join(SEQUENCE_COLUMNS)}"
+            )
+        rows = frame[sequence_column].dropna()
+        if rows.empty:
+            raise ValueError(f"No sequences found in {path}")
+        header_column = next(
+            (
+                column
+                for column in ("header", "name", "id")
+                if column in frame.columns
+            ),
+            None,
+        )
+        sequences = []
+        for index, value in rows.items():
+            header = (
+                str(frame.loc[index, header_column])
+                if header_column is not None
+                else f"seq_{index}"
+            )
+            sequences.append(
+                (header, normalize_dna_sequence(value, source=str(path)))
+            )
+        return sequences
+
+    sequences = []
+    for index, line in enumerate(path.read_text().splitlines()):
+        if line.strip():
+            sequences.append(
+                (
+                    f"seq_{index}",
+                    normalize_dna_sequence(line, source=str(path)),
+                )
+            )
+    if not sequences:
+        raise ValueError(f"No sequences found in {path}")
+    return sequences
 
 
 def safe_output_path(
@@ -86,14 +168,26 @@ def load_sequences_from_fasta(file_path: Union[str, Path]) -> List[Tuple[str, st
         for line in f:
             if line.startswith('>'):
                 if current_seq:
-                    sequences.append((current_header, current_seq))
+                    sequences.append(
+                        (
+                            current_header,
+                            normalize_dna_sequence(
+                                current_seq, source=str(file_path)
+                            ),
+                        )
+                    )
                 current_header = line[1:].strip()
                 current_seq = ""
             else:
                 current_seq += line.strip().upper()
 
         if current_seq:
-            sequences.append((current_header, current_seq))
+            sequences.append(
+                (
+                    current_header,
+                    normalize_dna_sequence(current_seq, source=str(file_path)),
+                )
+            )
 
     if not sequences:
         raise ValueError("No sequences found in FASTA file")
@@ -131,41 +225,7 @@ def save_csv(
 
 def load_sequences_from_file(file_path: Union[str, Path]) -> List[str]:
     """Load DNA sequences from various file formats."""
-    file_path = Path(file_path)
-
-    if not file_path.exists():
-        raise FileNotFoundError(f"File not found: {file_path}")
-
-    # Handle different file formats
-    if str(file_path).endswith(('.fasta', '.fa', '.fna')):
-        # Load from FASTA
-        sequences_with_headers = load_sequences_from_fasta(file_path)
-        return [seq for _, seq in sequences_with_headers]
-
-    elif str(file_path).endswith(('.csv', '.tsv')):
-        # Try to load from CSV
-        df = pd.read_csv(file_path)
-        # Look for sequence columns
-        seq_cols = ['sequence', 'seq', 'dna', 'Sequence', 'DNA']
-        for col in seq_cols:
-            if col in df.columns:
-                return df[col].dropna().tolist()
-
-        # If no sequence column found, use first column
-        if len(df.columns) > 0:
-            return df.iloc[:, 0].dropna().tolist()
-        else:
-            raise ValueError("No sequence data found in CSV file")
-
-    else:
-        # Try to read as plain text (one sequence per line)
-        with open(file_path) as f:
-            sequences = [line.strip().upper() for line in f if line.strip()]
-
-        if not sequences:
-            raise ValueError("No sequences found in text file")
-
-        return sequences
+    return [sequence for _, sequence in load_sequences_with_headers(file_path)]
 
 def get_file_format(file_path: Union[str, Path]) -> str:
     """Detect file format based on extension."""

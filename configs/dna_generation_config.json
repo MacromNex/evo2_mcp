@@ -4,7 +4,7 @@
 
   "model": {
     "name": "evo2_7b",
-    "alternatives": ["evo2_1b", "evo2_7b", "evo2_40b"],
+    "alternatives": ["evo2_1b_base", "evo2_7b", "evo2_40b"],
     "device": "cuda"
   },
 

@@ -15,6 +15,17 @@ def _nested_value(config: Mapping[str, Any], path: tuple[str, ...]) -> Any:
     return value
 
 
+def _merge_value(current: Any, incoming: Any) -> Any:
+    """Merge mappings recursively while keeping explicit scalar values."""
+
+    if isinstance(current, Mapping) and isinstance(incoming, Mapping):
+        merged = deepcopy(dict(current))
+        for key, value in incoming.items():
+            merged[key] = _merge_value(merged.get(key), value)
+        return merged
+    return deepcopy(incoming)
+
+
 def merge_script_config(
     defaults: Mapping[str, Any],
     raw_config: Mapping[str, Any] | None,
@@ -33,11 +44,11 @@ def merge_script_config(
     for key, path in aliases.items():
         value = _nested_value(raw_config, path)
         if value is not None:
-            result[key] = value
+            result[key] = _merge_value(result.get(key), value)
 
     for key in defaults:
         if key in raw_config and key != "mock_mode":
-            result[key] = raw_config[key]
+            result[key] = _merge_value(result.get(key), raw_config[key])
 
     raw_mock = raw_config.get("mock_mode")
     if isinstance(raw_mock, bool):
@@ -47,6 +58,6 @@ def merge_script_config(
 
     for key, value in (overrides or {}).items():
         if value is not None and key in result:
-            result[key] = value
+            result[key] = _merge_value(result.get(key), value)
 
     return result

@@ -25,6 +25,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "window_size": 512,
     "batch_size": 1,
     "pathogenicity_threshold": -0.5,
+    "benign_threshold": 0.5,
     "max_variants": 1000,
     "mock_mode": False,
 }
@@ -34,6 +35,7 @@ CONFIG_ALIASES = {
     "window_size": ("processing", "window_size"),
     "batch_size": ("processing", "batch_size"),
     "pathogenicity_threshold": ("scoring", "pathogenicity_threshold"),
+    "benign_threshold": ("scoring", "benign_threshold"),
     "max_variants": ("processing", "max_variants"),
 }
 
@@ -124,6 +126,8 @@ def load_variants_file(file_path: Union[str, Path]) -> pd.DataFrame:
         raise ValueError("Variants file contains no complete variants")
 
     normalized["position"] = pd.to_numeric(normalized["position"], errors="raise")
+    if (normalized["position"] % 1 != 0).any():
+        raise ValueError("Variant positions must be positive integers")
     if (normalized["position"] < 1).any():
         raise ValueError("Variant positions must be 1-based positive integers")
     normalized["position"] = normalized["position"].astype(int)
@@ -159,10 +163,16 @@ def get_variant_field(row: pd.Series, possible_names: List[str]):
     return None
 
 
-def classify_pathogenicity(delta_score: float, threshold: float = -0.5) -> str:
-    if delta_score < threshold:
+def classify_pathogenicity(
+    delta_score: float,
+    pathogenic_threshold: float = -0.5,
+    benign_threshold: float = 0.5,
+) -> str:
+    if pathogenic_threshold >= benign_threshold:
+        raise ValueError("pathogenic_threshold must be less than benign_threshold")
+    if delta_score < pathogenic_threshold:
         return "Pathogenic"
-    if delta_score > -threshold:
+    if delta_score > benign_threshold:
         return "Benign"
     return "Uncertain"
 
@@ -244,15 +254,25 @@ def process_variants_batch(
         position = int(row["position"])
         ref_allele = str(row["ref"])
         alt_allele = str(row["alt"])
-        delta_score = (
-            mock_score_variant(
+        position_index = position - 1
+        if position_index < 0 or position_index + len(ref_allele) > len(reference_seq):
+            raise ValueError(f"Variant position {position} is outside the reference")
+        observed = reference_seq[
+            position_index : position_index + len(ref_allele)
+        ]
+        if observed != ref_allele:
+            raise ValueError(
+                f"reference allele mismatch at position {position}: "
+                f"expected {observed}, received {ref_allele}"
+            )
+        if config["mock_mode"]:
+            delta_score = mock_score_variant(
                 reference_seq, position, ref_allele, alt_allele, config
             )
-            if config["mock_mode"]
-            else real_score_variant(
+        else:
+            delta_score = real_score_variant(
                 reference_seq, position, ref_allele, alt_allele, config
             )
-        )
         results.append(
             {
                 "position": position,
@@ -260,7 +280,9 @@ def process_variants_batch(
                 "alt_allele": alt_allele,
                 "delta_likelihood": delta_score,
                 "prediction": classify_pathogenicity(
-                    delta_score, float(config["pathogenicity_threshold"])
+                    delta_score,
+                    float(config["pathogenicity_threshold"]),
+                    float(config["benign_threshold"]),
                 ),
                 "confidence": abs(delta_score),
             }
@@ -333,6 +355,7 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--model")
     parser.add_argument("--window-size", type=int)
     parser.add_argument("--threshold", type=float)
+    parser.add_argument("--benign-threshold", type=float)
     parser.add_argument("--max-variants", type=int)
     parser.add_argument("--output", "-o")
     parser.add_argument("--output-dir")
@@ -357,6 +380,7 @@ def main() -> int:
         model_name=args.model,
         window_size=args.window_size,
         pathogenicity_threshold=args.threshold,
+        benign_threshold=args.benign_threshold,
         max_variants=args.max_variants,
         mock_mode=True if args.mock_mode else False,
     )

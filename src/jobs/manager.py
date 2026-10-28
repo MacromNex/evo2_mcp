@@ -19,7 +19,13 @@ from typing import Any, Dict, Optional
 from loguru import logger
 
 
-GPU_SCHEDULER = Path("/data1024/macromnex/runtime/gpu/with_gpu.py")
+GPU_SCHEDULER = Path(
+    os.environ.get(
+        "EVO2_MCP_GPU_SCHEDULER",
+        "/data1024/macromnex/runtime/gpu/with_gpu.py",
+    )
+)
+GPU_PROFILE = os.environ.get("EVO2_MCP_GPU_PROFILE", "evo2_mcp")
 JOB_ID_RE = re.compile(r"^[0-9a-f]{8}$")
 TERMINAL_STATUSES = {"completed", "failed", "cancelled"}
 
@@ -43,14 +49,22 @@ class JobManager:
         self,
         jobs_dir: Path | None = None,
         *,
-        gpu_scheduler: Path = GPU_SCHEDULER,
+        gpu_scheduler: Path | None = None,
+        gpu_profile: str | None = None,
         job_timeout_seconds: int = 3600,
     ) -> None:
         self.jobs_dir = Path(
             jobs_dir or Path(__file__).parent.parent.parent / "jobs"
         ).resolve()
         self.jobs_dir.mkdir(parents=True, exist_ok=True)
-        self.gpu_scheduler = Path(gpu_scheduler).resolve()
+        self.gpu_scheduler = Path(
+            gpu_scheduler
+            or os.environ.get("EVO2_MCP_GPU_SCHEDULER", GPU_SCHEDULER)
+        ).resolve()
+        self.gpu_profile = (
+            gpu_profile
+            or os.environ.get("EVO2_MCP_GPU_PROFILE", GPU_PROFILE)
+        )
         self.job_timeout_seconds = job_timeout_seconds
         self._running_jobs: Dict[str, subprocess.Popen] = {}
         self._lock = threading.RLock()
@@ -101,7 +115,7 @@ class JobManager:
             "--project",
             "evo2_mcp",
             "--profile",
-            "evo2_mcp",
+            self.gpu_profile,
             "--device",
             "0",
             "--timeout",
@@ -118,6 +132,7 @@ class JobManager:
         *,
         real_mode: bool = False,
         output_dir: str | Path | None = None,
+        output_root: str | Path | None = None,
     ) -> Dict[str, Any]:
         job_id = uuid.uuid4().hex[:8]
         job_dir = self.jobs_dir / job_id
@@ -144,6 +159,7 @@ class JobManager:
             "args": args,
             "real_mode": real_mode,
             "owner_pid": os.getpid(),
+            "child_pid": None,
             "status": JobStatus.PENDING.value,
             "submitted_at": datetime.now().isoformat(),
             "started_at": None,
@@ -158,6 +174,7 @@ class JobManager:
             job_dir,
             real_mode=real_mode,
             native_dir=native_dir,
+            output_root=output_root,
         )
 
         return {
@@ -175,6 +192,7 @@ class JobManager:
         *,
         real_mode: bool,
         native_dir: Path,
+        output_root: str | Path | None = None,
     ) -> None:
         def run_job() -> None:
             with self._lock:
@@ -189,13 +207,22 @@ class JobManager:
                 command = self._build_command(
                     script_path,
                     args,
-                    output_dir=native_dir,
+                    output_dir=(
+                        None
+                        if output_root and args.get("output") is not None
+                        else native_dir
+                    ),
                     real_mode=real_mode,
+                )
+                allowed_output_root = (
+                    Path(output_root).expanduser().resolve()
+                    if output_root and args.get("output") is not None
+                    else native_dir
                 )
                 environment = os.environ.copy()
                 environment.update(
                     {
-                        "EVO2_MCP_OUTPUT_ROOT": str(native_dir),
+                        "EVO2_MCP_OUTPUT_ROOT": str(allowed_output_root),
                         "EVO2_MCP_OUTPUT_DIR": str(native_dir),
                         "EVO2_MCP_RESULT_PATH": str(job_dir / "output.json"),
                         "EVO2_MCP_ALLOW_OVERWRITE": "1",
@@ -214,6 +241,13 @@ class JobManager:
                     )
                     with self._lock:
                         self._running_jobs[job_id] = process
+                        metadata = self._load_metadata(job_id)
+                        if metadata is not None:
+                            if metadata.get("status") == JobStatus.CANCELLED.value:
+                                self._terminate_process(process)
+                                return
+                            metadata["child_pid"] = process.pid
+                            self._save_metadata(job_id, metadata)
                     process.wait(timeout=self.job_timeout_seconds)
 
                 with self._lock:
@@ -292,6 +326,7 @@ class JobManager:
         *,
         real_mode: bool = False,
         output_dir: str | Path | None = None,
+        output_root: str | Path | None = None,
         timeout_seconds: int | None = None,
     ) -> Dict[str, Any]:
         submitted = self.submit_job(
@@ -300,6 +335,7 @@ class JobManager:
             job_name,
             real_mode=real_mode,
             output_dir=output_dir,
+            output_root=output_root,
         )
         job_id = submitted["job_id"]
         deadline = time.monotonic() + (timeout_seconds or self.job_timeout_seconds)
@@ -392,12 +428,21 @@ class JobManager:
         with self._lock:
             process = self._running_jobs.get(job_id)
             metadata = self._load_metadata(job_id)
-            if process is None or metadata is None:
+            if metadata is None:
                 return {"status": "error", "error": f"Job {job_id} not running"}
+            if metadata.get("status") in TERMINAL_STATUSES:
+                return {
+                    "status": "error",
+                    "error": f"Job {job_id} is already {metadata['status']}",
+                }
             metadata["status"] = JobStatus.CANCELLED.value
             metadata["completed_at"] = datetime.now().isoformat()
             self._save_metadata(job_id, metadata)
-        self._terminate_process(process)
+            child_pid = metadata.get("child_pid")
+        if process is not None:
+            self._terminate_process(process)
+        elif isinstance(child_pid, int):
+            self._terminate_pid(child_pid)
         return {"status": "success", "message": f"Job {job_id} cancelled"}
 
     def list_jobs(self, status: Optional[str] = None) -> Dict[str, Any]:
@@ -454,6 +499,9 @@ class JobManager:
                 owner_pid = metadata.get("owner_pid")
                 if isinstance(owner_pid, int) and self._pid_is_alive(owner_pid):
                     continue
+                child_pid = metadata.get("child_pid")
+                if isinstance(child_pid, int):
+                    self._terminate_pid(child_pid)
                 metadata["status"] = JobStatus.FAILED.value
                 metadata["error"] = "Job interrupted by server restart"
                 metadata["completed_at"] = datetime.now().isoformat()
@@ -468,6 +516,26 @@ class JobManager:
         except PermissionError:
             return True
         return True
+
+    @staticmethod
+    def _terminate_pid(pid: int) -> None:
+        """Terminate a persisted child process group if it is still alive."""
+
+        try:
+            os.killpg(pid, signal.SIGTERM)
+        except ProcessLookupError:
+            return
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            try:
+                os.killpg(pid, 0)
+            except ProcessLookupError:
+                return
+            time.sleep(0.05)
+        try:
+            os.killpg(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            return
 
 
 job_manager = JobManager()

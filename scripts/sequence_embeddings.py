@@ -24,6 +24,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "layer_name": "blocks.28.mlp.l3",
     "embedding_dim": 4096,
     "max_length": 2048,
+    "max_sequences": 1000,
     "batch_size": 1,
     "use_final_token": True,
     "mock_mode": False,
@@ -35,6 +36,7 @@ CONFIG_ALIASES = {
     "max_length": ("embedding", "max_length"),
     "batch_size": ("processing", "batch_size"),
     "use_final_token": ("embedding", "use_final_token"),
+    "max_sequences": ("processing", "max_sequences"),
 }
 
 
@@ -119,12 +121,18 @@ def real_extract_embeddings(
     import torch
 
     model = get_evo2_model(config["model_name"])
+    model_device = next(
+        (parameter.device for parameter in model.model.parameters()),
+        None,
+    )
     rows = []
     for sequence in sequences:
         input_ids = torch.tensor(
             model.tokenizer.tokenize(sequence),
             dtype=torch.int,
         ).unsqueeze(0)
+        if model_device is not None:
+            input_ids = input_ids.to(model_device)
         _, embedding_map = model(
             input_ids,
             return_embeddings=True,
@@ -153,6 +161,9 @@ def run_sequence_embeddings(
     **kwargs: Any,
 ) -> Dict[str, Any]:
     resolved = resolve_config(config, kwargs)
+    max_sequences = int(resolved["max_sequences"])
+    if max_sequences <= 0:
+        raise ValueError("max_sequences must be greater than zero")
     sequences = (
         list(sequences_file)
         if isinstance(sequences_file, list)
@@ -160,7 +171,10 @@ def run_sequence_embeddings(
     )
     if not sequences:
         raise ValueError("No sequences found")
-    sequences = [sequence[: int(resolved["max_length"])] for sequence in sequences]
+    sequences = [
+        sequence[: int(resolved["max_length"])]
+        for sequence in sequences[:max_sequences]
+    ]
 
     embeddings = (
         mock_extract_embeddings(sequences, resolved)
@@ -182,6 +196,8 @@ def run_sequence_embeddings(
             "layer_name": resolved["layer_name"],
             "pooling": "final_token" if resolved["use_final_token"] else "mean",
             "embedding_shape": list(embeddings.shape),
+            "num_sequences_processed": len(sequences),
+            "max_sequences": max_sequences,
             "sequence_stats": [
                 {
                     "length": len(sequence),

@@ -11,6 +11,9 @@ interface and data-flow tests.
 - Existing output files and symlinks are rejected unless
   `EVO2_MCP_ALLOW_OVERWRITE=1` is set by an executor
 - `EVO2_MCP_RESULT_PATH` enables an atomic JSON result for MCP job execution
+- `EVO2_MCP_OUTPUT_ROOT` confines user-requested output paths
+- `EVO2_MCP_GPU_SCHEDULER` and `EVO2_MCP_GPU_PROFILE` select the real-mode
+  GPU scheduler and profile
 - Real inference requires a compatible Evo2/FlashAttention environment
 
 ## Commands

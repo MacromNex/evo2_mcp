@@ -21,6 +21,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "num_designs": 5,
     "design_length": 5000,
     "mutation_rate": 0.1,
+    "apply_filters": True,
     "filter_criteria": {
         "min_length": 1000,
         "max_length": 10000,
@@ -41,6 +42,7 @@ CONFIG_ALIASES = {
     "num_designs": ("design", "num_designs"),
     "design_length": ("design", "target_length"),
     "mutation_rate": ("design", "mutation_rate"),
+    "apply_filters": ("filter_criteria", "apply_filters"),
 }
 
 
@@ -206,7 +208,12 @@ def run_phage_genome_design(
         if resolved["mock_mode"]
         else real_design_genomes_batch(reference, resolved)
     )
-    filtered = apply_design_filters(designs, resolved["filter_criteria"])
+    filters_applied = bool(resolved["apply_filters"])
+    filtered = (
+        apply_design_filters(designs, resolved["filter_criteria"])
+        if filters_applied
+        else list(enumerate(designs))
+    )
     filtered_indices = [index for index, _ in filtered]
     filtered_designs = [sequence for _, sequence in filtered]
     if not filtered_designs:
@@ -234,6 +241,7 @@ def run_phage_genome_design(
             "model_name": resolved["model_name"],
             "num_designs": len(designs),
             "num_filtered": len(filtered_designs),
+            "filters_applied": filters_applied,
             "filtered_indices": filtered_indices,
             "design_metrics": [
                 calculate_sequence_metrics(sequence) for sequence in designs

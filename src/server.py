@@ -7,6 +7,7 @@ scheduler boundary.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any, List, Optional
 
@@ -39,6 +40,9 @@ def _run_script(
             arguments,
             job_name=f"sync_{Path(script_name).stem}",
             real_mode=not mock_mode,
+            output_root=os.environ.get(
+                "EVO2_MCP_OUTPUT_ROOT", str(mcp_root / "output")
+            ),
             timeout_seconds=timeout_seconds,
         )
     except Exception as exc:
@@ -128,7 +132,7 @@ def generate_dna_sequences(
 @mcp.tool()
 def predict_variant_effects(
     variants_file: str,
-    reference_file: Optional[str] = None,
+    reference_file: str,
     output_file: Optional[str] = None,
     max_variants: int = 100,
     mock_mode: bool = False,
@@ -191,7 +195,7 @@ def submit_dna_generation(
 @mcp.tool()
 def submit_variant_effect_prediction(
     variants_file: str,
-    reference_file: Optional[str] = None,
+    reference_file: str,
     output_dir: Optional[str] = None,
     job_name: Optional[str] = None,
     mock_mode: bool = False,

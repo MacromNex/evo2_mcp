@@ -29,22 +29,28 @@ def run_batch(
     result_path = os.environ.pop("EVO2_MCP_RESULT_PATH", None)
     files: dict[str, dict] = {}
     try:
+        output_names: dict[str, int] = {}
         for raw_path in sequence_files:
             path = Path(raw_path)
             if not path.is_file():
                 raise FileNotFoundError(f"Sequence file not found: {path}")
+            output_name = path.stem
+            occurrence = output_names.get(output_name, 0)
+            output_names[output_name] = occurrence + 1
+            if occurrence:
+                output_name = f"{output_name}-{occurrence + 1}"
             entry: dict[str, object] = {"input_file": str(path), "analysis": {}}
             if analysis_type in {"scoring", "all"}:
                 entry["analysis"]["scoring"] = run_sequence_scoring(
                     path,
-                    output_file=output_dir / f"{path.stem}.scores.csv",
+                    output_file=output_dir / f"{output_name}.scores.csv",
                     mock_mode=mock_mode,
                     normalize_scores=False,
                 )
             if analysis_type in {"embeddings", "all"}:
                 entry["analysis"]["embeddings"] = run_sequence_embeddings(
                     path,
-                    output_file=output_dir / f"{path.stem}.embeddings.csv",
+                    output_file=output_dir / f"{output_name}.embeddings.csv",
                     mock_mode=mock_mode,
                 )
             files[str(path)] = entry

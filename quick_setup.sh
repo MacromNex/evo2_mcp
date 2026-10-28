@@ -12,7 +12,7 @@ WITH_FLASH_ATTN=0
 UV_BIN="$(command -v uv || true)"
 INDEX_URL="${PIP_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}"
 if [ -n "$UV_BIN" ]; then
-  export UV_PYTHON_INSTALL_DIR="${UV_PYTHON_INSTALL_DIR:-/data1024/macromnex/runtime/evo2_mcp/uv-python}"
+  export UV_PYTHON_INSTALL_DIR="${UV_PYTHON_INSTALL_DIR:-$PWD/.uv-python}"
 fi
 for argument in "$@"; do
   case "$argument" in

@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 
 from lib.config_utils import merge_script_config
-from lib.io_utils import safe_output_path
+from lib.io_utils import load_sequences_with_headers, safe_output_path
 from lib.result_utils import emit_result, write_json_result
 
 
@@ -171,21 +171,12 @@ def run_sequence_scoring(
         raise ValueError("max_sequences must be greater than zero")
 
     if isinstance(sequences_file, list):
-        sequences = [(f"seq_{index}", sequence) for index, sequence in enumerate(sequences_file)]
+        sequences = [
+            (f"seq_{index}", sequence)
+            for index, sequence in enumerate(sequences_file)
+        ]
     else:
-        path = Path(sequences_file)
-        if not path.is_file():
-            raise FileNotFoundError(f"Sequence file not found: {path}")
-        if path.suffix.lower() in {".fasta", ".fa", ".fna"}:
-            sequences = load_sequences_from_fasta(path)
-        else:
-            sequences = [
-                (f"seq_{index}", line.strip().upper())
-                for index, line in enumerate(path.read_text().splitlines())
-                if line.strip()
-            ]
-        if not sequences:
-            raise ValueError(f"No sequences found in file: {path}")
+        sequences = load_sequences_with_headers(Path(sequences_file))
 
     sequences = sequences[:max_sequences]
     headers = [header for header, _ in sequences]
