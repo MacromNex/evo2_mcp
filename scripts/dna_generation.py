@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
 from lib.config_utils import merge_script_config
+from lib.evo2_loader import load_evo2_model, runtime_metadata
 from lib.io_utils import save_fasta, safe_output_path
 from lib.result_utils import emit_result, write_json_result
 
@@ -90,10 +91,9 @@ def mock_generate_species_specific(
 
 
 def get_evo2_model(model_name: str):
-    from evo2 import Evo2
     from evo2.utils import make_phylotag_from_gbif
 
-    return Evo2(model_name), make_phylotag_from_gbif
+    return load_evo2_model(model_name), make_phylotag_from_gbif
 
 
 def real_generate_dna_sequences(
@@ -197,6 +197,7 @@ def run_dna_generation(
         "sequences": sequences,
         "output_file": str(output_path) if output_path else None,
         "metadata": {
+            **runtime_metadata(),
             "execution_mode": "mock" if mock_mode else "real",
             "model_name": resolved["model_name"],
             "species": species,

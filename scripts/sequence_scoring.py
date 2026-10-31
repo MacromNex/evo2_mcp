@@ -15,6 +15,7 @@ import numpy as np
 import pandas as pd
 
 from lib.config_utils import merge_script_config
+from lib.evo2_loader import load_evo2_model, runtime_metadata
 from lib.io_utils import load_sequences_with_headers, safe_output_path
 from lib.result_utils import emit_result, write_json_result
 
@@ -129,9 +130,7 @@ def mock_score_sequences_batch(
 
 
 def get_evo2_model(model_name: str):
-    from evo2 import Evo2
-
-    return Evo2(model_name)
+    return load_evo2_model(model_name)
 
 
 def real_score_sequences_batch(
@@ -223,6 +222,7 @@ def run_sequence_scoring(
         "headers": headers,
         "output_file": str(output_path) if output_path else None,
         "metadata": {
+            **runtime_metadata(),
             "execution_mode": "mock" if resolved["mock_mode"] else "real",
             "model_name": resolved["model_name"],
             "num_sequences": len(sequence_values),

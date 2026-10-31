@@ -14,6 +14,9 @@ interface and data-flow tests.
 - `EVO2_MCP_OUTPUT_ROOT` confines user-requested output paths
 - `EVO2_MCP_GPU_SCHEDULER` and `EVO2_MCP_GPU_PROFILE` select the real-mode
   GPU scheduler and profile
+- `EVO2_MCP_ATTENTION_BACKEND=sdpa` enables the opt-in short-context T4 path;
+  it additionally requires `EVO2_MCP_SDPA_CHECKPOINT` and respects
+  `EVO2_MCP_SDPA_MAX_SEQLEN` (default 64).
 - Real inference requires a compatible Evo2/FlashAttention environment
 
 ## Commands

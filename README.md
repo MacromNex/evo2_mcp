@@ -46,6 +46,24 @@ pip install --no-build-isolation flash-attn==2.8.0.post2
 The repository does not ship an `env/`, `repo/`, model checkpoint, or dataset.
 Those are external runtimes and artifacts.
 
+### T4 short-context SDPA (experimental)
+
+The default real path still requires the official Evo2/FlashAttention runtime.
+On a 16 GB Tesla T4, an explicitly enabled SDPA path can run official 7B weights
+for short contexts only:
+
+```bash
+export EVO2_MCP_ATTENTION_BACKEND=sdpa
+export EVO2_MCP_SDPA_CHECKPOINT=/absolute/path/to/evo2_7b.pt
+export EVO2_MCP_SDPA_MAX_SEQLEN=64
+export EVO2_MCP_GPU_PROFILE=evo2_mcp_sdpa
+python src/server.py
+```
+
+This is not the official Evo2 deployment mode and is not valid for 6–7 kb /
+500-token oracles. It never falls back implicitly: missing checkpoint, non-7B
+model, or a sequence over `EVO2_MCP_SDPA_MAX_SEQLEN` fails explicitly.
+
 ## MCP server
 
 Start over stdio:

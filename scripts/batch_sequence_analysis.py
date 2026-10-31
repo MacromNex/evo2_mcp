@@ -10,6 +10,7 @@ from pathlib import Path
 
 from lib.result_utils import emit_result, write_json_result
 from lib.io_utils import safe_output_directory
+from lib.evo2_loader import runtime_metadata
 from sequence_embeddings import run_sequence_embeddings
 from sequence_scoring import run_sequence_scoring
 
@@ -61,6 +62,7 @@ def run_batch(
     result = {
         "files": files,
         "metadata": {
+            **runtime_metadata(),
             "execution_mode": "mock" if mock_mode else "real",
             "analysis_type": analysis_type,
             "num_files": len(files),
