@@ -205,7 +205,7 @@ def main():
                        help='Evo2 model to use')
     parser.add_argument('--window-size', type=int, default=512,
                        help='Sequence window size')
-    parser.add_argument('--output', type=str, default='results/variant_predictions.csv',
+    parser.add_argument('--output', type=str, default='output/variant_predictions.csv',
                        help='Output CSV file for predictions')
 
     args = parser.parse_args()

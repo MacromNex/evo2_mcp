@@ -1,5 +1,9 @@
 # Manual Test Scenarios for evo2 MCP Integration
 
+> Archived manual scenarios. The automated matrix is
+> `python -m unittest discover -s tests -v` / `python tests/run_integration_tests.py`.
+> Output paths are illustrative and must stay under `EVO2_MCP_OUTPUT_ROOT`.
+
 ## Prerequisites
 
 1. Ensure the MCP server is registered and connected:
@@ -25,7 +29,7 @@
 Use the generate_dna_sequences tool to generate DNA sequences with these parameters:
 - prompts: ["ATCGATCG"]
 - tokens: 50
-- output_file: "results/test_dna.fasta"
+- output_file: "output/test_dna.fasta"
 
 Show me the generated sequences.
 ```
@@ -44,9 +48,10 @@ Show me the generated sequences.
 **Prompt**:
 ```
 Use the predict_variant_effects tool with these parameters:
-- variants_file: "examples/data/samplePositions.tsv"
+- variants_file: "examples/data/example_variants.csv"
+- reference_file: "examples/data/NC_001422_1.fna"
 - max_variants: 5
-- output_file: "results/test_variants.csv"
+- output_file: "output/test_variants.csv"
 
 Show me the predicted effects for the first 5 variants.
 ```
@@ -65,8 +70,8 @@ Show me the predicted effects for the first 5 variants.
 **Prompt**:
 ```
 Use the score_sequences tool with these parameters:
-- sequences_file: "examples/data/NC_001422.1_Gprotein.fasta"
-- output_file: "results/test_scores.csv"
+- sequences_file: "examples/data/NC_001422_1.fna"
+- output_file: "output/test_scores.csv"
 - normalize: true
 - max_sequences: 3
 
@@ -89,7 +94,7 @@ Show me the sequence quality scores.
 Submit a DNA generation job using submit_dna_generation with these parameters:
 - prompts: ["ATCGATCGATCGATCG"]
 - tokens: 200
-- output_dir: "results/async_test"
+- output_dir: "output/async_test"
 - job_name: "test_long_dna_generation"
 
 What job ID was returned?
@@ -133,8 +138,8 @@ List all submitted jobs using list_jobs. Show their current status.
 **Prompt 6b - Submit Another Job**:
 ```
 Submit a sequence embeddings job using submit_sequence_embeddings:
-- sequences_file: "examples/data/NC_001422.1_Gprotein.fasta"
-- layer: "blocks.26"
+- sequences_file: "examples/data/NC_001422_1.fna"
+- layer: "blocks.28.mlp.l3"
 - job_name: "test_embeddings"
 ```
 
@@ -153,9 +158,9 @@ List all jobs again to see both jobs.
 **Prompt**:
 ```
 Submit a batch sequence analysis job using submit_batch_sequence_analysis:
-- sequence_files: ["examples/data/NC_001422.1_Gprotein.fasta"]
+- sequence_files: ["examples/data/NC_001422_1.fna"]
 - analysis_type: "all"
-- output_dir: "results/batch_test"
+- output_dir: "output/batch_test"
 - job_name: "test_batch_analysis"
 
 Monitor its progress and show results when complete.
@@ -198,7 +203,8 @@ Try predict_variant_effects with max_variants=0. What happens?
 ```
 Submit variant effect prediction for the full variant file:
 - Use submit_variant_effect_prediction
-- variants_file: "examples/data/samplePositions.tsv"
+- variants_file: "examples/data/example_variants.csv"
+- reference_file: "examples/data/NC_001422_1.fna"
 - job_name: "large_variant_test"
 
 This file has many variants - it should be handled as an async job.
@@ -237,8 +243,8 @@ Monitor progress and show results when complete.
 **Prompt**:
 ```
 Test file path handling by running the same tool with:
-1. Relative path: "examples/data/NC_001422.1_Gprotein.fasta"
-2. Absolute path: "/home/xux/Desktop/NucleicMCP/NucleicMCP/tool-mcps/evo2_mcp/examples/data/NC_001422.1_Gprotein.fasta"
+1. Relative path: "examples/data/NC_001422_1.fna"
+2. Absolute path: "<REPO>/examples/data/NC_001422_1.fna"
 
 Use score_sequences for both and verify both work.
 ```

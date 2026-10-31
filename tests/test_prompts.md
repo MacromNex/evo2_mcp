@@ -1,5 +1,9 @@
 # Test Prompts for evo2 MCP Server Integration
 
+> Manual/archival prompts, not the automated acceptance suite. Use
+> `python -m unittest discover -s tests -v` for the current test matrix.
+> Paths below are placeholders under `EVO2_MCP_OUTPUT_ROOT`.
+
 ## Tool Discovery Tests
 
 ### Prompt 1: List All Tools
@@ -11,19 +15,19 @@
 ## Sync Tool Tests
 
 ### Prompt 3: Basic DNA Generation
-"Use generate_dna_sequences with prompts=['ATCG'], tokens=50, and save output to results/dna_test.fasta"
+"Use generate_dna_sequences with prompts=['ATCG'], tokens=50, and save output to output/dna_test.fasta"
 
 ### Prompt 4: Variant Effect Prediction
-"Run predict_variant_effects on examples/data/samplePositions.tsv with max_variants=10"
+"Run predict_variant_effects on examples/data/example_variants.csv with reference_file examples/data/NC_001422_1.fna and max_variants=10"
 
 ### Prompt 5: Sequence Scoring
-"Use score_sequences on examples/data/NC_001422.1_Gprotein.fasta with max_sequences=5"
+"Use score_sequences on examples/data/NC_001422_1.fna with max_sequences=5"
 
 ### Prompt 6: Error Handling - Invalid File
 "Try running generate_dna_sequences with input_file='/fake/path.fasta'"
 
 ### Prompt 7: Error Handling - Too Many Variants
-"Try predict_variant_effects with examples/data/samplePositions.tsv but set max_variants=5 (should handle large file gracefully)"
+"Try predict_variant_effects with examples/data/example_variants.csv and reference_file examples/data/NC_001422_1.fna, but set max_variants=5"
 
 ## Submit API Tests
 
@@ -43,10 +47,10 @@
 "List all jobs with their current status using list_jobs"
 
 ### Prompt 13: Submit Variant Effect Job
-"Submit a variant effect prediction job for examples/data/samplePositions.tsv using submit_variant_effect_prediction"
+"Submit a variant effect prediction job for examples/data/example_variants.csv with reference_file examples/data/NC_001422_1.fna using submit_variant_effect_prediction"
 
 ### Prompt 14: Submit Sequence Embeddings
-"Submit sequence embeddings extraction for examples/data/NC_001422.1_Gprotein.fasta using submit_sequence_embeddings"
+"Submit sequence embeddings extraction for examples/data/NC_001422_1.fna using submit_sequence_embeddings"
 
 ### Prompt 15: Cancel Running Job
 "Cancel the running job [JOB_ID] using cancel_job"
@@ -57,7 +61,7 @@
 "Submit batch DNA generation with multiple prompt files using submit_batch_dna_generation"
 
 ### Prompt 17: Batch Sequence Analysis
-"Process multiple files in batch: examples/data/NC_001422.1_Gprotein.fasta using submit_batch_sequence_analysis"
+"Process multiple files in batch: examples/data/NC_001422_1.fna using submit_batch_sequence_analysis"
 
 ### Prompt 18: Check Batch Job Status
 "Get the status of batch job [BATCH_JOB_ID]"
@@ -76,7 +80,7 @@
 
 ### Prompt 21: Variant Analysis Pipeline
 "Complete variant analysis workflow:
-1. Load the first 20 variants from examples/data/samplePositions.tsv
+1. Load the first 20 variants from examples/data/example_variants.csv with examples/data/NC_001422_1.fna
 2. Predict their pathogenicity effects
 3. Generate a summary report of high-impact variants"
 
@@ -88,7 +92,7 @@
 
 ### Prompt 23: Long-Running Task Management
 "Demonstrate job management:
-1. Submit a large sequence embeddings job for examples/data/NC_001422.1_Gprotein.fasta
+1. Submit a large sequence embeddings job for examples/data/NC_001422_1.fna
 2. Check its status every 30 seconds
 3. While it's running, submit another DNA generation job
 4. List all jobs to see their status
@@ -134,7 +138,7 @@
 
 ### Prompt 29: File Path Resolution
 "Test file path handling:
-1. Use relative paths: 'examples/data/NC_001422.1_Gprotein.fasta'
+1. Use relative paths: 'examples/data/NC_001422_1.fna'
 2. Use absolute paths with the same file
 3. Verify both work correctly"
 
@@ -161,7 +165,7 @@
 
 ### Prompt 33: Large File Handling
 "Test large file handling:
-1. Submit variant prediction for the full examples/data/samplePositions.tsv file
+1. Submit variant prediction for the full examples/data/example_variants.csv file with examples/data/NC_001422_1.fna
 2. Monitor memory usage and progress
 3. Ensure job completes successfully"
 
