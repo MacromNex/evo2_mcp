@@ -190,7 +190,13 @@ def real_design_genomes_batch(
         sequences = getattr(output, "sequences", None)
         if not sequences:
             raise RuntimeError("Evo2 design generation returned no sequences")
-        designs.append(sequences[0])
+        design = prompt + sequences[0]
+        if len(design) < design_length:
+            raise RuntimeError(
+                f"Evo2 design generated {len(design)} bases, "
+                f"expected {design_length}"
+            )
+        designs.append(design[:design_length])
     return designs
 
 

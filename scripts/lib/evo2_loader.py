@@ -140,11 +140,49 @@ class SDPAEvo2:
             **kwargs,
         )
 
+    def forward(
+        self,
+        input_ids: Any,
+        return_embeddings: bool = False,
+        layer_names: list[str] | None = None,
+    ) -> tuple[Any, dict[str, Any] | None]:
+        import torch
+
+        embeddings: dict[str, Any] = {}
+        handles = []
+        if return_embeddings:
+            if layer_names is None:
+                raise ValueError(
+                    "layer_names must be specified when return_embeddings=True"
+                )
+
+            def hook_fn(layer_name: str):
+                def hook(_, __, output: Any) -> None:
+                    if isinstance(output, tuple):
+                        output = output[0]
+                    embeddings[layer_name] = output.detach()
+
+                return hook
+
+            for name in layer_names:
+                layer = self.model.get_submodule(name)
+                handles.append(layer.register_forward_hook(hook_fn(name)))
+
+        try:
+            with torch.no_grad():
+                logits = self.model(input_ids)
+            if return_embeddings:
+                return logits, embeddings
+            return logits, None
+        finally:
+            for handle in handles:
+                handle.remove()
+
     def __call__(self, input_ids: Any, *args: Any, **kwargs: Any) -> Any:
         shape = getattr(input_ids, "shape", None)
         if shape is not None and len(shape) >= 1:
             self._check_lengths([int(shape[-1])])
-        return self.model(input_ids, *args, **kwargs)
+        return self.forward(input_ids, *args, **kwargs)
 
 
 def load_sdpa_model(model_name: str) -> SDPAEvo2:

@@ -126,7 +126,8 @@ class SdpaToolPathTests(unittest.TestCase):
         import phage_genome_design as phage
 
         class Generated:
-            sequences = ["A" * 64]
+            def __init__(self, sequences):
+                self.sequences = sequences
 
         class Model:
             def __init__(self):
@@ -134,7 +135,7 @@ class SdpaToolPathTests(unittest.TestCase):
 
             def generate(self, **kwargs):
                 self.calls.append(kwargs)
-                return Generated()
+                return Generated(["C" * kwargs["n_tokens"]])
 
         model = Model()
         config = phage.resolve_config(
@@ -149,10 +150,68 @@ class SdpaToolPathTests(unittest.TestCase):
         with mock.patch.object(phage, "get_evo2_model", return_value=model):
             designs = phage.real_design_genomes_batch("A" * 1000, config)
 
-        self.assertEqual(designs, ["A" * 64])
         prompt = model.calls[0]["prompt_seqs"][0]
         self.assertGreater(model.calls[0]["n_tokens"], 0)
         self.assertEqual(len(prompt) + model.calls[0]["n_tokens"], 64)
+        self.assertEqual(designs, [prompt + "C" * model.calls[0]["n_tokens"]])
+        self.assertEqual(len(designs[0]), 64)
+
+    def test_sdpa_wrapper_supports_official_embedding_hooks(self):
+        try:
+            import torch
+        except ModuleNotFoundError:
+            self.skipTest("torch is only installed in the real runtime environment")
+
+        from lib.evo2_loader import SDPAEvo2
+
+        class Value:
+            def detach(self):
+                return self
+
+        class Handle:
+            def __init__(self):
+                self.removed = False
+
+            def remove(self):
+                self.removed = True
+
+        class Layer:
+            def __init__(self):
+                self.hook = None
+                self.handle = Handle()
+
+            def register_forward_hook(self, hook):
+                self.hook = hook
+                return self.handle
+
+        class Inner:
+            def __init__(self):
+                self.layer = Layer()
+
+            def __call__(self, input_ids, *args, **kwargs):
+                self.layer.hook(None, None, Value())
+                return ("logits", None)
+
+            def get_submodule(self, name):
+                self.asserted_name = name
+                return self.layer
+
+        inner = Inner()
+        wrapper = SDPAEvo2(
+            model=inner,
+            tokenizer=mock.Mock(),
+            max_seqlen=8,
+        )
+        logits, embeddings = wrapper(
+            torch.tensor([[1, 2, 3, 4]]),
+            return_embeddings=True,
+            layer_names=["blocks.0"],
+        )
+
+        self.assertEqual(logits, ("logits", None))
+        self.assertEqual(list(embeddings), ["blocks.0"])
+        self.assertEqual(inner.asserted_name, "blocks.0")
+        self.assertTrue(inner.layer.handle.removed)
 
 
 if __name__ == "__main__":
