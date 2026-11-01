@@ -170,13 +170,20 @@ def real_design_genomes_batch(
     config: Dict[str, Any],
 ) -> List[str]:
     model = get_evo2_model(config["model_name"])
-    window_size = int(config["generation_params"]["window_size"])
-    prompt = reference_seq[: window_size // 2]
+    design_length = int(config["design_length"])
+    half_window = max(1, int(config["generation_params"]["window_size"]) // 2)
+    prompt_length = min(
+        max(1, design_length // 2),
+        half_window,
+        len(reference_seq),
+    )
+    prompt = reference_seq[:prompt_length]
+    n_tokens = max(0, design_length - len(prompt))
     designs = []
     for _ in range(int(config["num_designs"])):
         output = model.generate(
             prompt_seqs=[prompt],
-            n_tokens=int(config["design_length"]) - len(prompt),
+            n_tokens=n_tokens,
             temperature=float(config["generation_params"]["temperature"]),
             top_k=int(config["generation_params"]["top_k"]),
         )

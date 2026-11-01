@@ -11,7 +11,7 @@
   "embedding": {
     "layer_name": "blocks.28.mlp.l3",
     "embedding_dims": {
-      "evo2_1b": 2048,
+      "evo2_1b_base": 2048,
       "evo2_7b": 4096,
       "evo2_40b": 5120
     },

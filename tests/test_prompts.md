@@ -24,10 +24,10 @@
 "Use score_sequences on examples/data/NC_001422_1.fna with max_sequences=5"
 
 ### Prompt 6: Error Handling - Invalid File
-"Try running generate_dna_sequences with input_file='/fake/path.fasta'"
+"Try running score_sequences with sequences_file='/fake/path.fasta'"
 
-### Prompt 7: Error Handling - Too Many Variants
-"Try predict_variant_effects with examples/data/example_variants.csv and reference_file examples/data/NC_001422_1.fna, but set max_variants=5"
+### Prompt 7: Error Handling - Invalid Limit
+"Try predict_variant_effects with examples/data/example_variants.csv and reference_file examples/data/NC_001422_1.fna, but set max_variants=0"
 
 ## Submit API Tests
 

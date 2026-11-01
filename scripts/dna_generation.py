@@ -91,9 +91,10 @@ def mock_generate_species_specific(
 
 
 def get_evo2_model(model_name: str):
+    model = load_evo2_model(model_name)
     from evo2.utils import make_phylotag_from_gbif
 
-    return load_evo2_model(model_name), make_phylotag_from_gbif
+    return model, make_phylotag_from_gbif
 
 
 def real_generate_dna_sequences(

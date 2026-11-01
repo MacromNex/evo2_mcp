@@ -186,7 +186,7 @@ def main():
     parser = argparse.ArgumentParser(description="Extract DNA sequence embeddings with Evo2")
     parser.add_argument('--input', required=True,
                        help='Input CSV file with sequences (and optional labels)')
-    parser.add_argument('--model', default='evo2_7b_base',
+    parser.add_argument('--model', default='evo2_7b',
                        help='Evo2 model to use')
     parser.add_argument('--layer', default='blocks.28.mlp.l3',
                        help='Layer name to extract embeddings from')

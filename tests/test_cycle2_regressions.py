@@ -443,8 +443,10 @@ class ConfigAndPhageTests(unittest.TestCase):
         for path in sorted((ROOT / "configs").glob("*.json")):
             payload = json.loads(path.read_text())
             alternatives = payload.get("model", {}).get("alternatives", [])
+            embedding_dims = payload.get("embedding", {}).get("embedding_dims", {})
             with self.subTest(path=path.name):
                 self.assertNotIn("evo2_1b", alternatives)
+                self.assertNotIn("evo2_1b", embedding_dims)
                 if "evo2_1b_base" in alternatives:
                     self.assertIn("evo2_1b_base", alternatives)
 

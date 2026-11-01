@@ -212,6 +212,7 @@ def real_score_variant(
     ref_allele: str,
     alt_allele: str,
     config: Dict[str, Any],
+    model: Any = None,
 ) -> float:
     position_index = int(position) - 1
     if position_index < 0 or position_index + len(ref_allele) > len(reference_seq):
@@ -233,7 +234,8 @@ def real_score_variant(
         + alt_allele
         + ref_window[relative_start + len(ref_allele) :]
     )
-    model = get_evo2_model(config["model_name"])
+    if model is None:
+        model = get_evo2_model(config["model_name"])
     scores = model.score_sequences(
         [ref_window, alt_window],
         batch_size=int(config["batch_size"]),
@@ -249,6 +251,7 @@ def process_variants_batch(
     config: Dict[str, Any],
 ) -> pd.DataFrame:
     results = []
+    model = None
     for index, row in variants_df.iterrows():
         position = int(row["position"])
         ref_allele = str(row["ref"])
@@ -269,8 +272,10 @@ def process_variants_batch(
                 reference_seq, position, ref_allele, alt_allele, config
             )
         else:
+            if model is None:
+                model = get_evo2_model(config["model_name"])
             delta_score = real_score_variant(
-                reference_seq, position, ref_allele, alt_allele, config
+                reference_seq, position, ref_allele, alt_allele, config, model
             )
         results.append(
             {
