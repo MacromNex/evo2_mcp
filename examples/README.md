@@ -72,9 +72,9 @@ The `data/` directory contains sample data files:
 |------|-------------|---------|
 | `prompts.csv` | Sample DNA sequence prompts | UC-001, UC-003 |
 | `41586_2018_461_MOESM3_ESM.xlsx` | BRCA1 variant dataset | UC-002 |
-| `samplePositions.tsv` | Exon classifier sample data | UC-003 |
+| `samplePositions.tsv` | Exon classifier auxiliary data (not a sequence input) | historical |
 | `NC_001422_1.fna` | PhiX174 reference genome | UC-004, UC-005 |
-| `NC_001422.1_Gprotein.fasta` | PhiX174 spike protein | UC-004 |
+| `NC_001422.1_Gprotein.fasta` | Protein FASTA, not a DNA sequence input | historical |
 | `NC_001422.1_pseudocircular.gff` | PhiX174 annotations | UC-004 |
 
 ## Requirements

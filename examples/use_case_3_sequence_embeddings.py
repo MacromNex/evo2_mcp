@@ -34,7 +34,7 @@ except ImportError as e:
 def get_sequence_embeddings(
     sequences: List[str],
     model: Evo2,
-    layer_name: str = 'blocks.26',
+    layer_name: str = 'blocks.28.mlp.l3',
     use_final_token: bool = True
 ) -> np.ndarray:
     """
@@ -77,7 +77,7 @@ def get_sequence_embeddings(
 def get_bidirectional_embeddings(
     sequences: List[str],
     model: Evo2,
-    layer_name: str = 'blocks.26'
+    layer_name: str = 'blocks.28.mlp.l3'
 ) -> np.ndarray:
     """
     Get bidirectional embeddings by processing sequences in both directions
@@ -188,7 +188,7 @@ def main():
                        help='Input CSV file with sequences (and optional labels)')
     parser.add_argument('--model', default='evo2_7b_base',
                        help='Evo2 model to use')
-    parser.add_argument('--layer', default='blocks.26',
+    parser.add_argument('--layer', default='blocks.28.mlp.l3',
                        help='Layer name to extract embeddings from')
     parser.add_argument('--bidirectional', action='store_true',
                        help='Use bidirectional embeddings (forward + reverse)')
