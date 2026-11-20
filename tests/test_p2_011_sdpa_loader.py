@@ -17,6 +17,63 @@ if str(SCRIPTS) not in sys.path:
 
 
 class SdpaLoaderTests(unittest.TestCase):
+    def test_flash_preflight_rejects_t4_with_actionable_error(self):
+        from lib.evo2_loader import preflight_runtime
+        import torch
+
+        with mock.patch.dict(os.environ, {}, clear=False), mock.patch.object(
+            torch.cuda, "is_available", return_value=True
+        ), mock.patch.object(
+            torch.cuda, "get_device_capability", return_value=(7, 5)
+        ), mock.patch.object(
+            torch.cuda, "get_device_name", return_value="Tesla T4"
+        ):
+            os.environ.pop("EVO2_MCP_ATTENTION_BACKEND", None)
+            with self.assertRaisesRegex(
+                RuntimeError, "compute capability 8.0\\+.*EVO2_MCP_ATTENTION_BACKEND=sdpa"
+            ):
+                preflight_runtime("evo2_7b")
+
+    def test_flash_preflight_rejects_missing_extension_on_ampere(self):
+        from lib.evo2_loader import preflight_runtime
+        import torch
+
+        with mock.patch.dict(os.environ, {}, clear=False), mock.patch.object(
+            torch.cuda, "is_available", return_value=True
+        ), mock.patch.object(
+            torch.cuda, "get_device_capability", return_value=(8, 0)
+        ), mock.patch.object(
+            torch.cuda, "get_device_name", return_value="NVIDIA A100"
+        ), mock.patch(
+            "lib.evo2_loader._flash_attn_available", return_value=False
+        ):
+            os.environ.pop("EVO2_MCP_ATTENTION_BACKEND", None)
+            with self.assertRaisesRegex(RuntimeError, "flash_attn_2_cuda"):
+                preflight_runtime("evo2_7b")
+
+    def test_sdpa_preflight_allows_t4_short_context(self):
+        from lib.evo2_loader import preflight_runtime
+        import torch
+
+        with mock.patch.dict(
+            os.environ,
+            {
+                "EVO2_MCP_ATTENTION_BACKEND": "sdpa",
+                "EVO2_MCP_SDPA_MAX_SEQLEN": "64",
+            },
+            clear=False,
+        ), mock.patch.object(
+            torch.cuda, "is_available", return_value=True
+        ), mock.patch.object(
+            torch.cuda, "get_device_capability", return_value=(7, 5)
+        ), mock.patch.object(
+            torch.cuda, "get_device_name", return_value="Tesla T4"
+        ):
+            result = preflight_runtime("evo2_7b")
+        self.assertEqual(result["attention_backend"], "sdpa")
+        self.assertEqual(result["compute_capability"], [7, 5])
+        self.assertEqual(result["max_seqlen"], 64)
+
     def test_default_backend_is_flash(self):
         from lib.evo2_loader import attention_backend
 

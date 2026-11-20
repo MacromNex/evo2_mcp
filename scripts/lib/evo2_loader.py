@@ -48,6 +48,56 @@ def runtime_metadata() -> dict[str, Any]:
     return metadata
 
 
+def _flash_attn_available() -> bool:
+    try:
+        import flash_attn_2_cuda  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
+def preflight_runtime(model_name: str) -> dict[str, Any]:
+    """Fail early with an actionable message when the selected backend is unusable."""
+    import torch
+
+    backend = attention_backend()
+    if not torch.cuda.is_available():
+        raise RuntimeError(
+            "Evo2 requires CUDA; no CUDA device is available. "
+            "The MCP server will not substitute mock mode for real inference."
+        )
+    index = torch.cuda.current_device()
+    capability = tuple(torch.cuda.get_device_capability(index))
+    device_name = torch.cuda.get_device_name(index)
+    details: dict[str, Any] = {
+        "attention_backend": backend,
+        "device_name": device_name,
+        "compute_capability": list(capability),
+    }
+    if backend == SDPA_BACKEND:
+        if model_name != "evo2_7b":
+            raise ValueError("SDPA mode currently supports only evo2_7b")
+        details["max_seqlen"] = sdpa_max_seqlen()
+        return details
+    if capability < (8, 0):
+        raise RuntimeError(
+            "Evo2 FlashAttention requires compute capability 8.0+ "
+            f"(Ampere or newer); detected {device_name} with capability "
+            f"{capability[0]}.{capability[1]}. Set "
+            "EVO2_MCP_ATTENTION_BACKEND=sdpa and configure the validated "
+            "short-context SDPA checkpoint, or use a supported GPU. "
+            "Mock mode is not a substitute for real inference."
+        )
+    if not _flash_attn_available():
+        raise RuntimeError(
+            "Evo2 FlashAttention backend requires an importable "
+            "flash_attn_2_cuda extension; install a compatible FlashAttention-2 "
+            "build for this GPU/PyTorch version, or explicitly select the "
+            "short-context SDPA backend."
+        )
+    return details
+
+
 def build_sdpa_config(config: dict[str, Any], max_seqlen: int) -> dict[str, Any]:
     if max_seqlen <= 0:
         raise ValueError("max_seqlen must be greater than zero")
@@ -211,6 +261,7 @@ def load_sdpa_model(model_name: str) -> SDPAEvo2:
 def load_evo2_model(model_name: str) -> Any:
     """Load the selected backend without an implicit fallback."""
 
+    preflight_runtime(model_name)
     if attention_backend() == SDPA_BACKEND:
         return load_sdpa_model(model_name)
     from evo2 import Evo2

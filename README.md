@@ -17,6 +17,11 @@ supports Ampere, Ada, and Hopper GPUs; NVIDIA T4/Turing requires a separate
 compatibility build. The server does not silently fall back to mock mode when
 a real model cannot load.
 
+Before importing the real model, the default backend checks CUDA compute
+capability and `flash_attn_2_cuda`. On T4/sm75 it fails with an actionable
+Ampere-or-newer message and points to the explicit short-context SDPA mode;
+it never converts that hardware failure into a mock success.
+
 ## Installation
 
 ### CPU / contract development
