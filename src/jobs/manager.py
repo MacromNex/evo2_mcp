@@ -107,7 +107,11 @@ class JobManager:
             return command
 
         if not self.gpu_scheduler.is_file():
-            raise FileNotFoundError(f"GPU scheduler not found: {self.gpu_scheduler}")
+            # No host GPU scheduler: run directly; the job timeout still applies.
+            logger.warning(
+                f"GPU scheduler not found at {self.gpu_scheduler}; running directly"
+            )
+            return command
         return [
             sys.executable,
             str(self.gpu_scheduler),

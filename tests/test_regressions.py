@@ -350,7 +350,10 @@ class JobManagerTests(unittest.TestCase):
     def test_command_uses_absolute_interpreter_and_flag_semantics(self):
         from jobs.manager import JobManager
 
-        manager = JobManager(jobs_dir=Path(tempfile.mkdtemp()))
+        tmp = Path(tempfile.mkdtemp())
+        scheduler = tmp / "with_gpu.py"
+        scheduler.write_text("#!/usr/bin/env python3\n")
+        manager = JobManager(jobs_dir=tmp / "jobs", gpu_scheduler=scheduler)
         command = manager._build_command(
             "/abs/script.py",
             {"normalize": True, "batch-mode": False, "prompts": ["A", "C"]},
@@ -367,6 +370,18 @@ class JobManagerTests(unittest.TestCase):
         )
         self.assertIn("with_gpu.py", " ".join(real))
         self.assertIn("evo2_mcp", real)
+
+    def test_real_mode_runs_directly_without_gpu_scheduler(self):
+        from jobs.manager import JobManager
+
+        tmp = Path(tempfile.mkdtemp())
+        manager = JobManager(
+            jobs_dir=tmp / "jobs", gpu_scheduler=tmp / "missing_with_gpu.py"
+        )
+        real = manager._build_command(
+            "/abs/script.py", {"prompts": ["A"]}, real_mode=True
+        )
+        self.assertEqual(real, [sys.executable, "/abs/script.py", "--prompts", "A"])
 
     def test_job_id_traversal_is_rejected(self):
         from jobs.manager import InvalidJobId, JobManager
