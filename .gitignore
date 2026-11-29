@@ -21,3 +21,8 @@ test_output/
 logs/
 test_results/
 activations_debug.log
+
+# superseded environment snapshot
+env.old-*/
+# local file backups
+*.bak-*

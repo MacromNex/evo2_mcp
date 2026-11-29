@@ -223,6 +223,9 @@ class JobManager:
                     if output_root and args.get("output") is not None
                     else native_dir
                 )
+                # The scoped output root must exist before the child process
+                # writes a relative output path into it.
+                Path(allowed_output_root).mkdir(parents=True, exist_ok=True)
                 environment = os.environ.copy()
                 environment.update(
                     {
