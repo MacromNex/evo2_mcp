@@ -3,6 +3,27 @@
 An MCP server and CLI for DNA generation, variant effect prediction,
 embeddings, sequence scoring, and phage genome design with Evo2.
 
+## Quick Start with Docker
+
+### Approach 1: Pull Pre-built Image from GitHub
+```bash
+docker pull ghcr.io/macromnex/evo2_mcp:latest
+claude mcp add evo2 -- docker run -i --rm --user `id -u`:`id -g` --gpus all --ipc=host -v `pwd`:`pwd` ghcr.io/macromnex/evo2_mcp:latest
+```
+
+### Approach 2: Build Docker Image Locally
+```bash
+git clone https://github.com/MacromNex/evo2_mcp.git
+cd evo2_mcp
+docker build -t evo2_mcp:latest .
+claude mcp add evo2 -- docker run -i --rm --user `id -u`:`id -g` --gpus all --ipc=host -v `pwd`:`pwd` evo2_mcp:latest
+```
+
+**Note:** Run from your project directory; `` `pwd` `` is mounted so the server can read your inputs and write outputs.
+Use absolute paths under that directory for input and output files.
+The image bakes the default `evo2_7b` checkpoint (~13 GB) and FlashAttention-2, so it needs an Ampere-or-newer
+GPU with at least ~20 GB of free memory. Other model variants (`evo2_1b_base`, `evo2_40b`) are not baked in.
+
 ## Requirements
 
 - Python 3.11 or 3.12

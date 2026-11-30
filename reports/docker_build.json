@@ -1,0 +1,19 @@
+{
+  "mcp_name": "evo2_mcp",
+  "image": "evo2_mcp:latest",
+  "image_size": "not exported (estimated ~25 GB: torch 2.7.1+cu128 + flash-attn ~10 GB, evo2_7b.pt 13 GB)",
+  "gpu": true,
+  "docker_args": ["--gpus", "all", "--ipc=host"],
+  "docker_volumes": [],
+  "weights_baked": ["arcinstitute/evo2_7b@bda0089f92582d5baabf0f22d9fc85f3588f6b58 evo2_7b.pt (13 GB, sha256 c6664592...fcecf4 verified) in HF_HOME=/opt/hf, HF_HUB_OFFLINE=1"],
+  "smoke_test": {"initialize": "not run", "tools_list": 0,
+                 "sync_call": {"tool": "score_sequences", "result": "not run", "evidence": "All 12 Dockerfile steps completed (pip install, flash_attn_2_cuda import check, HF download + 'evo2_7b.pt: OK' sha256), but the image export failed: the shared host root disk (/var/lib/docker) hit 0 bytes free during export."},
+                 "async_job": {"tool": "submit_sequence_scoring", "result": "n/a"}},
+  "known_issues": [
+    "BLOCKER (host, not code): / was at 100% (5-9 GB free, at one point 0) while 7 agents built images; a ~25 GB image cannot be exported. Re-run `docker build -t evo2_mcp:latest .` once space is available; the layer cache should only need the export step.",
+    "evo2/vortex cannot be imported without a GPU (triton '0 active drivers' at import time), so the build only checks torch/flash_attn_2_cuda/fastmcp imports.",
+    "Only the default evo2_7b is baked; evo2_1b_base needs Transformer Engine (FP8) and evo2_40b is ~80 GB, so neither is included.",
+    "The job manager looks for a host GPU scheduler at /data1024/macromnex/runtime/gpu/with_gpu.py; in the image it is absent and jobs run directly (a warning is logged)."
+  ],
+  "status": "failed"
+}
